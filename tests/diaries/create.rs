@@ -1,8 +1,10 @@
 use actix_web::{http, test, HttpMessage};
+use chrono::Utc;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DbErr, DeriveColumn, EntityTrait, EnumIter, QueryFilter, QuerySelect,
 };
 use use_cases::journal::diaries::types::{DiaryCreateRequest, DiaryVisible};
+use uuid::Uuid;
 
 use crate::utils::Connections;
 
@@ -76,18 +78,41 @@ async fn unauthorized_if_not_logged_in() -> Result<(), DbErr> {
 }
 
 #[actix_web::test]
-async fn not_found_on_non_existent_tag_id() -> Result<(), DbErr> {
+async fn ignore_unrelated_tag_ids() -> Result<(), DbErr> {
     let Connections { app, db, .. } = init_app().await?;
-    let user = factory::user().insert(&db.db).await?;
-    let today = chrono::Utc::now().date_naive();
+    let [user, other] = factory::get_users(&db).await?;
+    let (_, other_tag) = factory::action(other.id).insert_with_tag(&db).await?;
+    let false_tag_id = Uuid::now_v7();
 
-    let non_existent_tag_req = test::TestRequest::post()
+    let today = chrono::Utc::now().date_naive();
+    let req = test::TestRequest::post()
         .uri("/api/diaries")
-        .set_json(DiaryCreateRequest { text: None, date: today, tag_ids: vec![uuid::Uuid::now_v7()] })
+        .set_json(DiaryCreateRequest {
+            text: None,
+            date: Utc::now().date_naive(),
+            tag_ids: vec![other_tag.id, false_tag_id],
+        })
         .to_request();
-    non_existent_tag_req.extensions_mut().insert(user.clone());
-    let res = test::call_service(&app, non_existent_tag_req).await;
-    assert_eq!(res.status(), http::StatusCode::NOT_FOUND);
+    req.extensions_mut().insert(user.clone());
+
+    let res = test::call_service(&app, req).await;
+    assert_eq!(res.status(), http::StatusCode::CREATED);
+
+    let res: DiaryVisible = test::read_body_json(res).await;
+    assert_eq!(res.text, None);
+    assert_eq!(res.date, today);
+
+    let diary_in_db = diary::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
+    assert_eq!(diary_in_db.user_id, user.id);
+    assert_eq!(DiaryVisible::from(diary_in_db), res);
+
+    let linked_tag_ids: Vec<uuid::Uuid> = diaries_tags::Entity::find()
+        .column_as(diaries_tags::Column::TagId, QueryAs::TagId)
+        .filter(diaries_tags::Column::DiaryId.eq(res.id))
+        .into_values::<_, QueryAs>()
+        .all(&db.db)
+        .await?;
+    assert_eq!(linked_tag_ids.len(), 0);
 
     Ok(())
 }

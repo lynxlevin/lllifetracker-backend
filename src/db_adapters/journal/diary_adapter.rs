@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use entities::{
     action, ambition, diaries_tags,
-    diary::{ActiveModel, Column, Entity, Model},
+    diary::{Column, Entity, Model},
     direction,
     tag::{self, TagType},
     user,
@@ -192,20 +192,12 @@ impl DiaryQuery for DiaryAdapter<'_> {
 }
 
 #[derive(Debug, Clone)]
-pub struct CreateDiaryParams {
-    pub text: Option<String>,
-    pub date: NaiveDate,
-    pub user_id: Uuid,
-}
-
-#[derive(Debug, Clone)]
 pub struct UpdateDiaryParams {
     pub text: Option<String>,
     pub date: NaiveDate,
 }
 
 pub trait DiaryMutation {
-    fn create(self, params: CreateDiaryParams) -> impl Future<Output = Result<Model, DbErr>>;
     fn update(self, diary: Model, params: UpdateDiaryParams) -> impl Future<Output = Result<Model, DbErr>>;
     fn delete(self, diary: Model) -> impl Future<Output = Result<(), DbErr>>;
     fn link_tags(
@@ -221,17 +213,6 @@ pub trait DiaryMutation {
 }
 
 impl DiaryMutation for DiaryAdapter<'_> {
-    async fn create(self, params: CreateDiaryParams) -> Result<Model, DbErr> {
-        ActiveModel {
-            id: Set(Uuid::now_v7()),
-            user_id: Set(params.user_id),
-            text: Set(params.text),
-            date: Set(params.date),
-        }
-        .insert(self.db)
-        .await
-    }
-
     async fn update(self, diary: Model, params: UpdateDiaryParams) -> Result<Model, DbErr> {
         let mut diary = diary.into_active_model();
         diary.text = Set(params.text);
