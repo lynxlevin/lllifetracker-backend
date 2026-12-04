@@ -39,6 +39,7 @@ pub trait DiaryServiceMutation {
         &self,
         params: DiaryUpdateWithTagsParams,
     ) -> impl Future<Output = Result<Model, DiaryServiceError>>;
+    fn delete(&self, diary_id: Uuid, user_id: Uuid) -> impl Future<Output = Result<(), DiaryServiceError>>;
 }
 
 impl DiaryServiceMutation for DiaryService<'_> {
@@ -133,6 +134,15 @@ impl DiaryServiceMutation for DiaryService<'_> {
             .await?;
 
         Ok(diary)
+    }
+
+    async fn delete(&self, diary_id: Uuid, user_id: Uuid) -> Result<(), DiaryServiceError> {
+        Entity::delete_by_id(diary_id)
+            .filter(Column::UserId.eq(user_id))
+            .exec(self.db)
+            .await?;
+
+        Ok(())
     }
 }
 

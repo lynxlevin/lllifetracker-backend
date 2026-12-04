@@ -4,15 +4,15 @@ use chrono::{DateTime, FixedOffset, NaiveDate};
 use common::db::Db;
 use sea_orm::{
     prelude::Expr, sea_query::NullOrdering::Last, ColumnAsExpr, ColumnTrait, DbConn, DbErr, EntityTrait,
-    ExprTrait, FromQueryResult, JoinType::LeftJoin, ModelTrait, Order, QueryFilter, QueryOrder, QuerySelect,
-    RelationTrait, Select,
+    ExprTrait, FromQueryResult, JoinType::LeftJoin, Order, QueryFilter, QueryOrder, QuerySelect, RelationTrait,
+    Select,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use entities::{
     action, ambition, diaries_tags,
-    diary::{Column, Entity, Model},
+    diary::{Column, Entity},
     direction,
     tag::{self, TagType},
     user,
@@ -135,7 +135,6 @@ impl Into<TagWithName> for &DiaryWithTag {
 
 pub trait DiaryQuery {
     fn get_all_with_tags(self) -> impl Future<Output = Result<Vec<DiaryWithTag>, DbErr>>;
-    fn get_by_id(self, id: Uuid) -> impl Future<Output = Result<Option<Model>, DbErr>>;
 }
 
 impl DiaryQuery for DiaryAdapter<'_> {
@@ -167,19 +166,5 @@ impl DiaryQuery for DiaryAdapter<'_> {
             .into_model::<DiaryWithTag>()
             .all(self.db)
             .await
-    }
-
-    async fn get_by_id(self, id: Uuid) -> Result<Option<Model>, DbErr> {
-        self.query.filter(Column::Id.eq(id)).one(self.db).await
-    }
-}
-
-pub trait DiaryMutation {
-    fn delete(self, diary: Model) -> impl Future<Output = Result<(), DbErr>>;
-}
-
-impl DiaryMutation for DiaryAdapter<'_> {
-    async fn delete(self, diary: Model) -> Result<(), DbErr> {
-        diary.delete(self.db).await.map(|_| ())
     }
 }

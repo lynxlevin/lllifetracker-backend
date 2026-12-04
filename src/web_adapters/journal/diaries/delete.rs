@@ -3,12 +3,13 @@ use actix_web::{
     web::{Data, Path, ReqData},
     HttpResponse,
 };
-use common::db::Db;
-use db_adapters::diary_adapter::DiaryAdapter;
+use common::{
+    db::Db,
+    errors::error_responses::{response_401, response_404, response_500},
+};
+use domain_services::diary_service::DiaryService;
 use entities::user as user_entity;
-use use_cases::journal::diaries::delete::delete_diary;
-
-use crate::utils::{response_401, response_500};
+use use_cases::journal::diaries::delete::{delete_diary, DeleteDiaryError};
 
 #[derive(serde::Deserialize, Debug, serde::Serialize)]
 struct PathParam {
@@ -22,9 +23,12 @@ pub async fn delete_diary_endpoint(
     path_param: Path<PathParam>,
 ) -> HttpResponse {
     match user {
-        Some(user) => match delete_diary(user.into_inner(), path_param.diary_id, DiaryAdapter::init(&db)).await {
+        Some(user) => match delete_diary(user.into_inner(), path_param.diary_id, DiaryService::init(&db)).await {
             Ok(_) => HttpResponse::NoContent().finish(),
-            Err(e) => response_500(e),
+            Err(e) => match e {
+                DeleteDiaryError::NotFound(message) => response_404(message),
+                DeleteDiaryError::InternalServerError(_) => response_500(e),
+            },
         },
         None => response_401(),
     }
