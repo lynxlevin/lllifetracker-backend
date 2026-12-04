@@ -12,6 +12,8 @@ pub use diary_query::*;
 pub enum DiaryServiceError {
     #[error(transparent)]
     DbErr(#[from] sea_orm::DbErr),
+    #[error("Diary not found.")]
+    DiaryNotFound(),
     #[error("Invalid tag id requested.")]
     InvalidTagId(),
 }

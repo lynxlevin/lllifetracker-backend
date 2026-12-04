@@ -3,16 +3,17 @@ use actix_web::{
     web::{Data, Json, Path, ReqData},
     HttpResponse,
 };
-use common::db::Db;
-use db_adapters::diary_adapter::DiaryAdapter;
+use common::{
+    db::Db,
+    errors::error_responses::{response_400, response_401, response_404, response_500},
+};
+use domain_services::diary_service::DiaryService;
 use entities::user as user_entity;
-use use_cases::{
-    journal::diaries::{types::DiaryUpdateRequest, update::update_diary},
-    UseCaseError,
+use use_cases::journal::diaries::{
+    types::DiaryUpdateRequest,
+    update::{update_diary, UpdateDiaryError},
 };
 use uuid::Uuid;
-
-use crate::utils::{response_401, response_404, response_500};
 
 #[derive(serde::Deserialize, Debug, serde::Serialize)]
 struct PathParam {
@@ -32,14 +33,15 @@ pub async fn update_diary_endpoint(
                 user.into_inner(),
                 req.into_inner(),
                 path_param.diary_id,
-                DiaryAdapter::init(&db),
+                DiaryService::init(&db),
             )
             .await
             {
                 Ok(res) => HttpResponse::Ok().json(res),
                 Err(e) => match &e {
-                    UseCaseError::NotFound(message) => response_404(message),
-                    _ => response_500(e),
+                    UpdateDiaryError::NotFound(message) => response_404(message),
+                    UpdateDiaryError::ValidationError(message) => response_400(message),
+                    UpdateDiaryError::InternalServerError(_) => response_500(e),
                 },
             }
         }

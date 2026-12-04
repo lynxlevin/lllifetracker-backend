@@ -3,9 +3,9 @@ use std::future::Future;
 use chrono::{DateTime, FixedOffset, NaiveDate};
 use common::db::Db;
 use sea_orm::{
-    prelude::Expr, sea_query::NullOrdering::Last, ActiveModelTrait, ColumnAsExpr, ColumnTrait, DbConn, DbErr,
-    EntityTrait, ExprTrait, FromQueryResult, IntoActiveModel, JoinType::LeftJoin, ModelTrait, Order, QueryFilter,
-    QueryOrder, QuerySelect, RelationTrait, RuntimeErr::SqlxError, Select, Set,
+    prelude::Expr, sea_query::NullOrdering::Last, ColumnAsExpr, ColumnTrait, DbConn, DbErr, EntityTrait,
+    ExprTrait, FromQueryResult, JoinType::LeftJoin, ModelTrait, Order, QueryFilter, QueryOrder, QuerySelect,
+    RelationTrait, Select,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -18,7 +18,7 @@ use entities::{
     user,
 };
 
-use crate::{tag_adapter::TagWithName, CustomDbErr};
+use crate::tag_adapter::TagWithName;
 
 #[derive(Clone)]
 pub struct DiaryAdapter<'a> {
@@ -56,16 +56,10 @@ impl DiaryJoin for DiaryAdapter<'_> {
 }
 
 pub trait DiaryFilter {
-    fn filter_eq_id(self, id: Uuid) -> Self;
     fn filter_eq_user(self, user: &user::Model) -> Self;
 }
 
 impl DiaryFilter for DiaryAdapter<'_> {
-    fn filter_eq_id(mut self, id: Uuid) -> Self {
-        self.query = self.query.filter(Column::Id.eq(id));
-        self
-    }
-
     fn filter_eq_user(mut self, user: &user::Model) -> Self {
         self.query = self.query.filter(Column::UserId.eq(user.id));
         self
@@ -142,7 +136,6 @@ impl Into<TagWithName> for &DiaryWithTag {
 pub trait DiaryQuery {
     fn get_all_with_tags(self) -> impl Future<Output = Result<Vec<DiaryWithTag>, DbErr>>;
     fn get_by_id(self, id: Uuid) -> impl Future<Output = Result<Option<Model>, DbErr>>;
-    fn get_with_tags(self) -> impl Future<Output = Result<Option<(Model, Vec<tag::Model>)>, DbErr>>;
 }
 
 impl DiaryQuery for DiaryAdapter<'_> {
@@ -179,77 +172,14 @@ impl DiaryQuery for DiaryAdapter<'_> {
     async fn get_by_id(self, id: Uuid) -> Result<Option<Model>, DbErr> {
         self.query.filter(Column::Id.eq(id)).one(self.db).await
     }
-
-    async fn get_with_tags(self) -> Result<Option<(Model, Vec<tag::Model>)>, DbErr> {
-        match self.query.select_with(tag::Entity).all(self.db).await {
-            Ok(diaries) => match diaries.len() > 0 {
-                true => Ok(diaries.into_iter().nth(0)),
-                false => Ok(None),
-            },
-            Err(e) => Err(e),
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct UpdateDiaryParams {
-    pub text: Option<String>,
-    pub date: NaiveDate,
 }
 
 pub trait DiaryMutation {
-    fn update(self, diary: Model, params: UpdateDiaryParams) -> impl Future<Output = Result<Model, DbErr>>;
     fn delete(self, diary: Model) -> impl Future<Output = Result<(), DbErr>>;
-    fn link_tags(
-        &self,
-        diary: &Model,
-        tag_ids: impl IntoIterator<Item = Uuid>,
-    ) -> impl Future<Output = Result<(), DbErr>>;
-    fn unlink_tags(
-        &self,
-        diary: &Model,
-        tag_ids: impl IntoIterator<Item = Uuid>,
-    ) -> impl Future<Output = Result<(), DbErr>>;
 }
 
 impl DiaryMutation for DiaryAdapter<'_> {
-    async fn update(self, diary: Model, params: UpdateDiaryParams) -> Result<Model, DbErr> {
-        let mut diary = diary.into_active_model();
-        diary.text = Set(params.text);
-        diary.date = Set(params.date);
-        diary.update(self.db).await
-    }
-
     async fn delete(self, diary: Model) -> Result<(), DbErr> {
         diary.delete(self.db).await.map(|_| ())
-    }
-
-    async fn link_tags(&self, diary: &Model, tag_ids: impl IntoIterator<Item = Uuid>) -> Result<(), DbErr> {
-        let tag_links = tag_ids
-            .into_iter()
-            .map(|tag_id| diaries_tags::ActiveModel { diary_id: Set(diary.id), tag_id: Set(tag_id) });
-        diaries_tags::Entity::insert_many(tag_links)
-            .exec(self.db)
-            .await
-            .map(|_| ())
-            .map_err(|e| match &e {
-                DbErr::Query(SqlxError(err)) => match err.as_database_error() {
-                    Some(db_err) => match db_err.constraint() {
-                        Some("fk-diaries_tags-tag_id") => DbErr::Custom(CustomDbErr::NotFound.to_string()),
-                        _ => e,
-                    },
-                    None => e,
-                },
-                _ => e,
-            })
-    }
-
-    async fn unlink_tags(&self, diary: &Model, tag_ids: impl IntoIterator<Item = Uuid>) -> Result<(), DbErr> {
-        diaries_tags::Entity::delete_many()
-            .filter(diaries_tags::Column::DiaryId.eq(diary.id))
-            .filter(diaries_tags::Column::TagId.is_in(tag_ids))
-            .exec(self.db)
-            .await
-            .map(|_| ())
     }
 }
