@@ -12,6 +12,8 @@ pub use reading_note_query::*;
 pub enum ReadingNoteServiceError {
     #[error(transparent)]
     DbErr(#[from] sea_orm::DbErr),
+    #[error("ReadingNote not found.")]
+    ReadingNoteNotFound(),
     #[error("Invalid tag id requested.")]
     InvalidTagId(),
 }

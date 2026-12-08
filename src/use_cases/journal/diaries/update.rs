@@ -1,5 +1,6 @@
-use domain_services::diary_service::{
-    DiaryService, DiaryServiceError, DiaryServiceMutation, DiaryUpdateWithTagsParams,
+use domain_services::{
+    diary_service::{DiaryService, DiaryServiceError, DiaryServiceMutation, DiaryUpdateWithTagsParams},
+    Db,
 };
 use entities::user as user_entity;
 use thiserror::Error;
@@ -37,8 +38,9 @@ pub async fn update_diary<'a>(
     user: user_entity::Model,
     params: DiaryUpdateRequest,
     diary_id: Uuid,
-    diary_service: DiaryService<'a>,
+    db: &Db,
 ) -> Result<DiaryVisible, UpdateDiaryError> {
+    let diary_service = DiaryService::init(db);
     let diary = diary_service
         .update_with_tags(DiaryUpdateWithTagsParams {
             text: params.text,

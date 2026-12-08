@@ -3,15 +3,15 @@ use actix_web::{
     web::{Data, Json, Path, ReqData},
     HttpResponse,
 };
-use common::db::Db;
-use db_adapters::reading_note_adapter::ReadingNoteAdapter;
-use entities::user as user_entity;
-use use_cases::{
-    journal::reading_notes::{types::ReadingNoteUpdateRequest, update::update_reading_note},
-    UseCaseError,
+use common::{
+    db::Db,
+    errors::error_responses::{response_400, response_401, response_404, response_500},
 };
-
-use crate::utils::{response_401, response_404, response_500};
+use entities::user as user_entity;
+use use_cases::journal::reading_notes::{
+    types::ReadingNoteUpdateRequest,
+    update::{update_reading_note, UpdateReadingNoteError},
+};
 
 #[derive(serde::Deserialize, Debug, serde::Serialize)]
 struct PathParam {
@@ -27,18 +27,12 @@ pub async fn update_reading_note_endpoint(
 ) -> HttpResponse {
     match user {
         Some(user) => {
-            match update_reading_note(
-                user.into_inner(),
-                req.into_inner(),
-                path_param.reading_note_id,
-                ReadingNoteAdapter::init(&db),
-            )
-            .await
-            {
+            match update_reading_note(user.into_inner(), req.into_inner(), path_param.reading_note_id, &db).await {
                 Ok(res) => HttpResponse::Ok().json(res),
                 Err(e) => match &e {
-                    UseCaseError::NotFound(message) => response_404(message),
-                    _ => response_500(e),
+                    UpdateReadingNoteError::ValidationError(message) => response_400(message),
+                    UpdateReadingNoteError::NotFound(message) => response_404(message),
+                    UpdateReadingNoteError::InternalServerError(_) => response_500(e),
                 },
             }
         }
