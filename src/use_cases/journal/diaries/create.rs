@@ -1,5 +1,6 @@
-use domain_services::diary_service::{
-    DiaryCreateWithTagsParams, DiaryService, DiaryServiceError, DiaryServiceMutation,
+use domain_services::{
+    diary_service::{DiaryCreateWithTagsParams, DiaryService, DiaryServiceError, DiaryServiceMutation},
+    Db,
 };
 use entities::user as user_entity;
 use thiserror::Error;
@@ -31,8 +32,9 @@ impl From<DiaryServiceError> for CreateDiaryError {
 pub async fn create_diary<'a>(
     user: user_entity::Model,
     params: DiaryCreateRequest,
-    diary_service: DiaryService<'a>,
+    db: &Db,
 ) -> Result<DiaryVisible, CreateDiaryError> {
+    let diary_service = DiaryService::init(db);
     let diary = diary_service
         .create_with_tags(DiaryCreateWithTagsParams {
             text: params.text.clone(),

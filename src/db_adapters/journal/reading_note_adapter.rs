@@ -10,7 +10,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use entities::{
-    reading_note::{ActiveModel, Column, Entity, Model},
+    reading_note::{Column, Entity, Model},
     reading_notes_tags, tag, user,
 };
 
@@ -108,15 +108,6 @@ impl ReadingNoteQuery for ReadingNoteAdapter<'_> {
 }
 
 #[derive(Debug, Clone)]
-pub struct CreateReadingNoteParams {
-    pub title: String,
-    pub page_number: i16,
-    pub text: String,
-    pub date: NaiveDate,
-    pub user_id: Uuid,
-}
-
-#[derive(Debug, Clone)]
 pub struct UpdateReadingNoteParams {
     pub title: String,
     pub page_number: i16,
@@ -125,7 +116,6 @@ pub struct UpdateReadingNoteParams {
 }
 
 pub trait ReadingNoteMutation {
-    fn create(self, params: CreateReadingNoteParams) -> impl Future<Output = Result<Model, DbErr>>;
     fn update(
         self,
         reading_note: Model,
@@ -145,22 +135,6 @@ pub trait ReadingNoteMutation {
 }
 
 impl ReadingNoteMutation for ReadingNoteAdapter<'_> {
-    async fn create(self, params: CreateReadingNoteParams) -> Result<Model, DbErr> {
-        let now = Utc::now();
-        ActiveModel {
-            id: Set(Uuid::now_v7()),
-            user_id: Set(params.user_id),
-            title: Set(params.title.to_owned()),
-            page_number: Set(params.page_number),
-            text: Set(params.text.to_owned()),
-            date: Set(params.date),
-            created_at: Set(now.into()),
-            updated_at: Set(now.into()),
-        }
-        .insert(self.db)
-        .await
-    }
-
     async fn update(self, reading_note: Model, params: UpdateReadingNoteParams) -> Result<Model, DbErr> {
         let mut reading_note = reading_note.into_active_model();
         reading_note.title = Set(params.title);

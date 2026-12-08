@@ -2,14 +2,18 @@ use common::db::Db;
 use sea_orm::{DbConn, TransactionError};
 use thiserror::Error;
 
+mod reading_note_mutation;
 mod reading_note_query;
 
+pub use reading_note_mutation::*;
 pub use reading_note_query::*;
 
 #[derive(Debug, Error)]
 pub enum ReadingNoteServiceError {
     #[error(transparent)]
     DbErr(#[from] sea_orm::DbErr),
+    #[error("Invalid tag id requested.")]
+    InvalidTagId(),
 }
 impl From<TransactionError<ReadingNoteServiceError>> for ReadingNoteServiceError {
     fn from(value: TransactionError<ReadingNoteServiceError>) -> Self {
