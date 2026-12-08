@@ -1,4 +1,3 @@
-use db_adapters::reading_note_adapter::ReadingNoteWithTag as ReadingNoteWithTagOld;
 use domain_services::reading_note_service::ReadingNoteWithTag;
 use entities::{prelude::ReadingNote, reading_note};
 use sea_orm::DerivePartialModel;
@@ -58,9 +57,9 @@ impl From<(reading_note::Model, Vec<TagVisible>)> for ReadingNoteVisibleWithTags
         }
     }
 }
-impl From<(ReadingNoteWithTag, Vec<TagVisible>)> for ReadingNoteVisibleWithTags {
-    fn from(value: (ReadingNoteWithTag, Vec<TagVisible>)) -> Self {
-        let (reading_note, tags) = value;
+impl From<(ReadingNoteWithTag, Option<TagVisible>)> for ReadingNoteVisibleWithTags {
+    fn from(value: (ReadingNoteWithTag, Option<TagVisible>)) -> Self {
+        let (reading_note, tag) = value;
         Self {
             id: reading_note.id,
             title: reading_note.title,
@@ -69,22 +68,10 @@ impl From<(ReadingNoteWithTag, Vec<TagVisible>)> for ReadingNoteVisibleWithTags 
             date: reading_note.date,
             created_at: reading_note.created_at,
             updated_at: reading_note.updated_at,
-            tags,
-        }
-    }
-}
-impl From<(ReadingNoteWithTagOld, Vec<TagVisible>)> for ReadingNoteVisibleWithTags {
-    fn from(value: (ReadingNoteWithTagOld, Vec<TagVisible>)) -> Self {
-        let (reading_note, tags) = value;
-        Self {
-            id: reading_note.id,
-            title: reading_note.title,
-            page_number: reading_note.page_number,
-            text: reading_note.text,
-            date: reading_note.date,
-            created_at: reading_note.created_at,
-            updated_at: reading_note.updated_at,
-            tags,
+            tags: match tag {
+                Some(t) => vec![t],
+                None => vec![],
+            },
         }
     }
 }

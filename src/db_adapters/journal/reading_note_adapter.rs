@@ -1,21 +1,17 @@
 use std::future::Future;
 
-use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
+use chrono::{NaiveDate, Utc};
 use common::db::Db;
 use sea_orm::{
-    prelude::Expr, sea_query::NullOrdering::Last, ActiveModelTrait, ColumnAsExpr, ColumnTrait, DbConn, DbErr,
-    DeriveColumn, EntityTrait, EnumIter, ExprTrait, FromQueryResult, IntoActiveModel, JoinType::LeftJoin,
-    ModelTrait, Order, QueryFilter, QueryOrder, QuerySelect, RelationTrait, RuntimeErr::SqlxError, Select, Set,
+    ActiveModelTrait, ColumnTrait, DbConn, DbErr, DeriveColumn, EntityTrait, EnumIter, IntoActiveModel,
+    JoinType::LeftJoin, ModelTrait, Order, QueryFilter, QueryOrder, QuerySelect, RelationTrait,
+    RuntimeErr::SqlxError, Select, Set,
 };
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use entities::{
-    action, ambition, direction,
     reading_note::{ActiveModel, Column, Entity, Model},
-    reading_notes_tags,
-    tag::{self, TagType},
-    user,
+    reading_notes_tags, tag, user,
 };
 
 use crate::CustomDbErr;
@@ -34,7 +30,6 @@ impl<'a> ReadingNoteAdapter<'a> {
 
 pub trait ReadingNoteJoin {
     fn join_tags(self) -> Self;
-    fn join_my_way_via_tags(self) -> Self;
 }
 
 impl ReadingNoteJoin for ReadingNoteAdapter<'_> {
@@ -43,15 +38,6 @@ impl ReadingNoteJoin for ReadingNoteAdapter<'_> {
             .query
             .join_rev(LeftJoin, reading_notes_tags::Relation::ReadingNote.def())
             .join(LeftJoin, reading_notes_tags::Relation::Tag.def());
-        self
-    }
-
-    fn join_my_way_via_tags(mut self) -> Self {
-        self.query = self
-            .query
-            .join(LeftJoin, tag::Relation::Ambition.def())
-            .join(LeftJoin, tag::Relation::Direction.def())
-            .join(LeftJoin, tag::Relation::Action.def());
         self
     }
 }
@@ -75,12 +61,6 @@ impl ReadingNoteFilter for ReadingNoteAdapter<'_> {
 
 pub trait ReadingNoteOrder {
     fn order_by_title(self, order: Order) -> Self;
-    fn order_by_date(self, order: Order) -> Self;
-    fn order_by_created_at(self, order: Order) -> Self;
-    fn order_by_ambition_created_at_nulls_last(self, order: Order) -> Self;
-    fn order_by_direction_created_at_nulls_last(self, order: Order) -> Self;
-    fn order_by_action_created_at_nulls_last(self, order: Order) -> Self;
-    fn order_by_tag_created_at_nulls_last(self, order: Order) -> Self;
 }
 
 impl ReadingNoteOrder for ReadingNoteAdapter<'_> {
@@ -88,53 +68,6 @@ impl ReadingNoteOrder for ReadingNoteAdapter<'_> {
         self.query = self.query.order_by(Column::Title, order);
         self
     }
-
-    fn order_by_date(mut self, order: Order) -> Self {
-        self.query = self.query.order_by(Column::Date, order);
-        self
-    }
-
-    fn order_by_created_at(mut self, order: Order) -> Self {
-        self.query = self.query.order_by(Column::CreatedAt, order);
-        self
-    }
-
-    fn order_by_ambition_created_at_nulls_last(mut self, order: Order) -> Self {
-        self.query = self.query.order_by_with_nulls(ambition::Column::CreatedAt, order, Last);
-        self
-    }
-
-    fn order_by_direction_created_at_nulls_last(mut self, order: Order) -> Self {
-        self.query = self
-            .query
-            .order_by_with_nulls(direction::Column::CreatedAt, order, Last);
-        self
-    }
-
-    fn order_by_action_created_at_nulls_last(mut self, order: Order) -> Self {
-        self.query = self.query.order_by_with_nulls(action::Column::CreatedAt, order, Last);
-        self
-    }
-
-    fn order_by_tag_created_at_nulls_last(mut self, order: Order) -> Self {
-        self.query = self.query.order_by_with_nulls(tag::Column::CreatedAt, order, Last);
-        self
-    }
-}
-
-#[derive(FromQueryResult, Debug, Serialize, Deserialize, PartialEq)]
-pub struct ReadingNoteWithTag {
-    pub id: Uuid,
-    pub title: String,
-    pub page_number: i16,
-    pub text: String,
-    pub date: NaiveDate,
-    pub created_at: DateTime<FixedOffset>,
-    pub updated_at: DateTime<FixedOffset>,
-    pub tag_id: Option<Uuid>,
-    pub tag_name: Option<String>,
-    pub tag_type: Option<TagType>,
-    pub tag_created_at: Option<DateTime<FixedOffset>>,
 }
 
 #[derive(EnumIter, DeriveColumn, Clone, Copy, Debug)]
@@ -143,43 +76,12 @@ enum TitleQuery {
 }
 
 pub trait ReadingNoteQuery {
-    fn get_all_with_tags(self) -> impl Future<Output = Result<Vec<ReadingNoteWithTag>, DbErr>>;
     fn get_by_id(self, id: Uuid) -> impl Future<Output = Result<Option<Model>, DbErr>>;
     fn get_with_tags(self) -> impl Future<Output = Result<Option<(Model, Vec<tag::Model>)>, DbErr>>;
     fn get_all_only_titles(self) -> impl Future<Output = Result<Vec<String>, DbErr>>;
 }
 
 impl ReadingNoteQuery for ReadingNoteAdapter<'_> {
-    async fn get_all_with_tags(self) -> Result<Vec<ReadingNoteWithTag>, DbErr> {
-        self.query
-            .column_as(tag::Column::Id, "tag_id")
-            .expr_as(
-                Expr::case(
-                    Expr::col(tag::Column::Type).cast_as("text").eq(TagType::Ambition),
-                    ambition::Column::Name.into_column_as_expr(),
-                )
-                .case(
-                    Expr::col(tag::Column::Type).cast_as("text").eq(TagType::Direction),
-                    direction::Column::Name.into_column_as_expr(),
-                )
-                .case(
-                    Expr::col(tag::Column::Type).cast_as("text").eq(TagType::Action),
-                    action::Column::Name.into_column_as_expr(),
-                )
-                .case(
-                    Expr::col(tag::Column::Type).cast_as("text").eq(TagType::Plain),
-                    tag::Column::Name.into_column_as_expr(),
-                )
-                .finally("no_name"),
-                "tag_name",
-            )
-            .column_as(tag::Column::Type, "tag_type")
-            .column_as(tag::Column::CreatedAt, "tag_created_at")
-            .into_model::<ReadingNoteWithTag>()
-            .all(self.db)
-            .await
-    }
-
     async fn get_by_id(self, id: Uuid) -> Result<Option<Model>, DbErr> {
         self.query.filter(Column::Id.eq(id)).one(self.db).await
     }

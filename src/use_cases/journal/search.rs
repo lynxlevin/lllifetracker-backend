@@ -140,15 +140,12 @@ async fn get_diaries(
     let mut res: Vec<DiaryVisibleWithTags> = vec![];
     for diary in diaries {
         let tag = match diary.tag_id {
-            Some(_) => {
-                let diary_ = diary.clone();
-                Some(TagVisible {
-                    id: diary_.tag_id.unwrap(),
-                    name: diary_.tag_name.unwrap(),
-                    r#type: diary_.tag_type.unwrap(),
-                    created_at: diary_.tag_created_at.unwrap(),
-                })
-            }
+            Some(_) => Some(TagVisible {
+                id: diary.tag_id.unwrap(),
+                name: diary.tag_name.clone().unwrap(),
+                r#type: diary.tag_type.unwrap(),
+                created_at: diary.tag_created_at.unwrap(),
+            }),
             None => None,
         };
         if res.is_empty() || res.last().unwrap().id != diary.id {
@@ -173,29 +170,21 @@ async fn get_reading_notes(
 
     let mut res: Vec<ReadingNoteVisibleWithTags> = vec![];
     for reading_note in reading_notes {
+        let tag = match reading_note.tag_id {
+            Some(_) => Some(TagVisible {
+                id: reading_note.tag_id.unwrap(),
+                name: reading_note.tag_name.clone().unwrap(),
+                r#type: reading_note.tag_type.unwrap(),
+                created_at: reading_note.tag_created_at.unwrap(),
+            }),
+            None => None,
+        };
         if res.is_empty() || res.last().unwrap().id != reading_note.id {
-            let tags = match reading_note.tag_id {
-                Some(_) => {
-                    let reading_note_ = reading_note.clone();
-                    vec![TagVisible {
-                        id: reading_note_.tag_id.unwrap(),
-                        name: reading_note_.tag_name.unwrap(),
-                        r#type: reading_note_.tag_type.unwrap(),
-                        created_at: reading_note_.tag_created_at.unwrap(),
-                    }]
-                }
-                None => vec![],
-            };
-            let res_reading_note = ReadingNoteVisibleWithTags::from((reading_note, tags));
+            let res_reading_note = ReadingNoteVisibleWithTags::from((reading_note, tag));
             res.push(res_reading_note);
         } else {
-            if let Some(_) = reading_note.tag_id {
-                res.last_mut().unwrap().push_tag(TagVisible {
-                    id: reading_note.tag_id.unwrap(),
-                    name: reading_note.tag_name.unwrap(),
-                    r#type: reading_note.tag_type.unwrap(),
-                    created_at: reading_note.tag_created_at.unwrap(),
-                });
+            if let Some(t) = tag {
+                res.last_mut().unwrap().push_tag(t);
             }
         }
     }

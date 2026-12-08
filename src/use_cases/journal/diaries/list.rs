@@ -44,6 +44,7 @@ pub async fn list_diaries<'a>(
     let params = validate_params(params)?;
     let diary_service = DiaryService::init(db);
     let diaries = diary_service
+        // MYMEMO: validate_paramsをparse_paramsにしてリファクタ
         .search(user.id, vec![], params.tag_id_or.or(Some(vec![])).unwrap())
         .await?;
 
