@@ -1,11 +1,23 @@
-use actix_web::{http, test, HttpMessage};
+use actix_web::{
+    http,
+    test::{self, TestRequest},
+    HttpMessage,
+};
 use sea_orm::{ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter};
+use uuid::Uuid;
 
 use crate::utils::Connections;
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
 use entities::{reading_note, reading_notes_tags};
+
+fn get_client() -> TestRequest {
+    TestRequest::delete()
+}
+fn get_uri(reading_note_id: Uuid) -> String {
+    format!("/api/reading_notes/{reading_note_id}")
+}
 
 #[actix_web::test]
 async fn happy_path() -> Result<(), DbErr> {
@@ -15,9 +27,7 @@ async fn happy_path() -> Result<(), DbErr> {
     let (_, ambition_tag) = factory::ambition(user.id).insert_with_tag(&db).await?;
     factory::link_reading_note_tag(&db, reading_note.id, ambition_tag.id).await?;
 
-    let req = test::TestRequest::delete()
-        .uri(&format!("/api/reading_notes/{}", reading_note.id))
-        .to_request();
+    let req = get_client().uri(&get_uri(reading_note.id)).to_request();
     req.extensions_mut().insert(user.clone());
 
     let resp = test::call_service(&app, req).await;
@@ -42,9 +52,7 @@ async fn unauthorized_if_not_logged_in() -> Result<(), DbErr> {
     let user = factory::user().insert(&db.db).await?;
     let reading_note = factory::reading_note(user.id).insert(&db.db).await?;
 
-    let req = test::TestRequest::delete()
-        .uri(&format!("/api/reading_notes/{}", reading_note.id))
-        .to_request();
+    let req = get_client().uri(&get_uri(reading_note.id)).to_request();
 
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::UNAUTHORIZED);

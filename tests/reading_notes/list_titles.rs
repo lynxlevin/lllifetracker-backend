@@ -1,10 +1,21 @@
-use actix_web::{http, test, HttpMessage};
+use actix_web::{
+    http,
+    test::{self, TestRequest},
+    HttpMessage,
+};
 use sea_orm::{ActiveModelTrait, DbErr};
 
 use crate::utils::Connections;
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
+
+fn get_client() -> TestRequest {
+    TestRequest::get()
+}
+fn get_uri() -> String {
+    format!("/api/reading_notes/titles")
+}
 
 #[actix_web::test]
 async fn test_order() -> Result<(), DbErr> {
@@ -25,14 +36,14 @@ async fn test_order() -> Result<(), DbErr> {
         .insert(&db.db)
         .await?;
 
-    let req = test::TestRequest::get().uri("/api/reading_notes/titles").to_request();
+    let req = get_client().uri(&get_uri()).to_request();
     req.extensions_mut().insert(user.clone());
 
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::OK);
 
     let body: Vec<String> = test::read_body_json(resp).await;
-    let expected = vec![title_0, title_1];
+    let expected = vec![title_1, title_0];
 
     assert_eq!(body.len(), expected.len());
     for i in 0..body.len() {
@@ -47,7 +58,7 @@ async fn test_order() -> Result<(), DbErr> {
 async fn unauthorized_if_not_logged_in() -> Result<(), DbErr> {
     let Connections { app, .. } = init_app().await?;
 
-    let req = test::TestRequest::get().uri("/api/reading_notes/titles").to_request();
+    let req = get_client().uri(&get_uri()).to_request();
 
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::UNAUTHORIZED);

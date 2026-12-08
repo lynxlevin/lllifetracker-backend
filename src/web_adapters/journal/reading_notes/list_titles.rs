@@ -3,12 +3,12 @@ use actix_web::{
     web::{Data, ReqData},
     HttpResponse,
 };
-use common::db::Db;
-use db_adapters::reading_note_adapter::ReadingNoteAdapter;
+use common::{
+    db::Db,
+    errors::error_responses::{response_401, response_500},
+};
 use entities::user as user_entity;
-use use_cases::journal::reading_notes::list_titles::list_reading_note_titles;
-
-use crate::utils::{response_401, response_500};
+use use_cases::journal::reading_notes::list_titles::{list_reading_note_titles, ListReadingNoteTitlesError};
 
 #[get("titles")]
 pub async fn list_reading_note_titles_endpoint(
@@ -16,9 +16,11 @@ pub async fn list_reading_note_titles_endpoint(
     user: Option<ReqData<user_entity::Model>>,
 ) -> HttpResponse {
     match user {
-        Some(user) => match list_reading_note_titles(user.into_inner(), ReadingNoteAdapter::init(&db)).await {
+        Some(user) => match list_reading_note_titles(user.into_inner(), &db).await {
             Ok(res) => HttpResponse::Ok().json(res),
-            Err(e) => response_500(e),
+            Err(e) => match e {
+                ListReadingNoteTitlesError::InternalServerError(_) => response_500(e),
+            },
         },
         None => response_401(),
     }

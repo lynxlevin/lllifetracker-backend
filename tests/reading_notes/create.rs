@@ -15,9 +15,11 @@ use super::super::utils::init_app;
 use common::factory::{self, *};
 use entities::{reading_note, reading_notes_tags};
 
-const URI: &str = "/api/reading_notes";
 fn get_client() -> TestRequest {
-    test::TestRequest::post()
+    TestRequest::post()
+}
+fn get_uri() -> String {
+    format!("/api/reading_notes")
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveColumn)]
@@ -43,7 +45,7 @@ async fn happy_path() -> Result<(), DbErr> {
     let reading_note_text = "This is a new reading note for testing create method.".to_string();
     let today = chrono::Utc::now().date_naive();
     let req = get_client()
-        .uri(URI)
+        .uri(&get_uri())
         .set_json(ReadingNoteCreateRequest {
             title: reading_note_title.clone(),
             page_number: page_number,
@@ -85,7 +87,7 @@ async fn unauthorized_if_not_logged_in() -> Result<(), DbErr> {
     let Connections { app, .. } = init_app().await?;
 
     let req = get_client()
-        .uri(URI)
+        .uri(&get_uri())
         .set_json(ReadingNoteCreateRequest {
             title: "New ReadingNote".to_string(),
             page_number: 1,
@@ -109,7 +111,7 @@ async fn ignore_unrelated_tag_ids() -> Result<(), DbErr> {
     let false_tag_id = Uuid::now_v7();
 
     let req = get_client()
-        .uri(URI)
+        .uri(&get_uri())
         .set_json(ReadingNoteCreateRequest {
             title: String::default(),
             page_number: 1,
