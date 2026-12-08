@@ -139,29 +139,21 @@ async fn get_diaries(
 
     let mut res: Vec<DiaryVisibleWithTags> = vec![];
     for diary in diaries {
+        let tag = match diary.tag_id {
+            Some(_) => Some(TagVisible {
+                id: diary.tag_id.unwrap(),
+                name: diary.tag_name.clone().unwrap(),
+                r#type: diary.tag_type.unwrap(),
+                created_at: diary.tag_created_at.unwrap(),
+            }),
+            None => None,
+        };
         if res.is_empty() || res.last().unwrap().id != diary.id {
-            let tags = match diary.tag_id {
-                Some(_) => {
-                    let diary_ = diary.clone();
-                    vec![TagVisible {
-                        id: diary_.tag_id.unwrap(),
-                        name: diary_.tag_name.unwrap(),
-                        r#type: diary_.tag_type.unwrap(),
-                        created_at: diary_.tag_created_at.unwrap(),
-                    }]
-                }
-                None => vec![],
-            };
-            let res_diary = DiaryVisibleWithTags::from((diary, tags));
+            let res_diary = DiaryVisibleWithTags::from((diary, tag));
             res.push(res_diary);
         } else {
-            if let Some(_) = diary.tag_id {
-                res.last_mut().unwrap().push_tag(TagVisible {
-                    id: diary.tag_id.unwrap(),
-                    name: diary.tag_name.unwrap(),
-                    r#type: diary.tag_type.unwrap(),
-                    created_at: diary.tag_created_at.unwrap(),
-                });
+            if let Some(t) = tag {
+                res.last_mut().unwrap().push_tag(t);
             }
         }
     }
@@ -178,29 +170,21 @@ async fn get_reading_notes(
 
     let mut res: Vec<ReadingNoteVisibleWithTags> = vec![];
     for reading_note in reading_notes {
+        let tag = match reading_note.tag_id {
+            Some(_) => Some(TagVisible {
+                id: reading_note.tag_id.unwrap(),
+                name: reading_note.tag_name.clone().unwrap(),
+                r#type: reading_note.tag_type.unwrap(),
+                created_at: reading_note.tag_created_at.unwrap(),
+            }),
+            None => None,
+        };
         if res.is_empty() || res.last().unwrap().id != reading_note.id {
-            let tags = match reading_note.tag_id {
-                Some(_) => {
-                    let reading_note_ = reading_note.clone();
-                    vec![TagVisible {
-                        id: reading_note_.tag_id.unwrap(),
-                        name: reading_note_.tag_name.unwrap(),
-                        r#type: reading_note_.tag_type.unwrap(),
-                        created_at: reading_note_.tag_created_at.unwrap(),
-                    }]
-                }
-                None => vec![],
-            };
-            let res_reading_note = ReadingNoteVisibleWithTags::from((reading_note, tags));
+            let res_reading_note = ReadingNoteVisibleWithTags::from((reading_note, tag));
             res.push(res_reading_note);
         } else {
-            if let Some(_) = reading_note.tag_id {
-                res.last_mut().unwrap().push_tag(TagVisible {
-                    id: reading_note.tag_id.unwrap(),
-                    name: reading_note.tag_name.unwrap(),
-                    r#type: reading_note.tag_type.unwrap(),
-                    created_at: reading_note.tag_created_at.unwrap(),
-                });
+            if let Some(t) = tag {
+                res.last_mut().unwrap().push_tag(t);
             }
         }
     }
@@ -213,33 +197,25 @@ async fn get_thinking_notes(
     text_query: Vec<String>,
     tag_ids: Vec<Uuid>,
 ) -> Result<Vec<ThinkingNoteVisibleWithTags>, SearchJournalError> {
-    let thinking_notes = thinking_note_service.search(user.id, text_query, tag_ids).await?;
+    let thinking_notes = thinking_note_service.search(user.id, text_query, tag_ids, None).await?;
 
     let mut res: Vec<ThinkingNoteVisibleWithTags> = vec![];
     for thinking_note in thinking_notes {
+        let tag = match thinking_note.tag_id {
+            Some(_) => Some(TagVisible {
+                id: thinking_note.tag_id.unwrap(),
+                name: thinking_note.tag_name.clone().unwrap(),
+                r#type: thinking_note.tag_type.unwrap(),
+                created_at: thinking_note.tag_created_at.unwrap(),
+            }),
+            None => None,
+        };
         if res.is_empty() || res.last().unwrap().id != thinking_note.id {
-            let tags = match thinking_note.tag_id {
-                Some(_) => {
-                    let thinking_note_ = thinking_note.clone();
-                    vec![TagVisible {
-                        id: thinking_note_.tag_id.unwrap(),
-                        name: thinking_note_.tag_name.unwrap(),
-                        r#type: thinking_note_.tag_type.unwrap(),
-                        created_at: thinking_note_.tag_created_at.unwrap(),
-                    }]
-                }
-                None => vec![],
-            };
-            let res_thinking_note = ThinkingNoteVisibleWithTags::from((thinking_note, tags));
+            let res_thinking_note = ThinkingNoteVisibleWithTags::from((thinking_note, tag));
             res.push(res_thinking_note);
         } else {
-            if let Some(_) = thinking_note.tag_id {
-                res.last_mut().unwrap().push_tag(TagVisible {
-                    id: thinking_note.tag_id.unwrap(),
-                    name: thinking_note.tag_name.unwrap(),
-                    r#type: thinking_note.tag_type.unwrap(),
-                    created_at: thinking_note.tag_created_at.unwrap(),
-                });
+            if let Some(t) = tag {
+                res.last_mut().unwrap().push_tag(t);
             }
         }
     }

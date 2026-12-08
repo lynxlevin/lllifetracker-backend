@@ -1,10 +1,22 @@
-use db_adapters::{
-    reading_note_adapter::{ReadingNoteAdapter, ReadingNoteFilter, ReadingNoteOrder, ReadingNoteQuery},
-    Order::Asc,
+use domain_services::{
+    reading_note_service::{ReadingNoteService, ReadingNoteServiceError, ReadingNoteServiceQuery},
+    Db,
 };
 use entities::user as user_entity;
+use thiserror::Error;
 
-use crate::UseCaseError;
+#[derive(Debug, Error)]
+pub enum ListReadingNoteTitlesError {
+    #[error("{0}")]
+    InternalServerError(String),
+}
+impl From<ReadingNoteServiceError> for ListReadingNoteTitlesError {
+    fn from(e: ReadingNoteServiceError) -> Self {
+        match e {
+            _ => Self::InternalServerError(e.to_string()),
+        }
+    }
+}
 
 #[tracing::instrument(
     fields(
@@ -14,13 +26,9 @@ use crate::UseCaseError;
 )]
 pub async fn list_reading_note_titles<'a>(
     user: user_entity::Model,
-    reading_note_adapter: ReadingNoteAdapter<'a>,
-) -> Result<Vec<String>, UseCaseError> {
-    reading_note_adapter
-        .filter_eq_user(&user)
-        // FIXME: This should better be ordered by updated_at desc, but could this be done in a performant way?
-        .order_by_title(Asc)
-        .get_all_only_titles()
-        .await
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
+    db: &Db,
+) -> Result<Vec<String>, ListReadingNoteTitlesError> {
+    let reading_note_service = ReadingNoteService::init(db);
+    let titles = reading_note_service.list_titles(user.id).await?;
+    Ok(titles)
 }

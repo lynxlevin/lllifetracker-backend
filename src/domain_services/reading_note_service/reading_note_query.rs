@@ -38,6 +38,7 @@ pub trait ReadingNoteServiceQuery {
         text_query: Vec<String>,
         tag_ids: Vec<Uuid>,
     ) -> impl Future<Output = Result<Vec<ReadingNoteWithTag>, ReadingNoteServiceError>>;
+    fn list_titles(&self, user_id: Uuid) -> impl Future<Output = Result<Vec<String>, ReadingNoteServiceError>>;
 }
 
 impl ReadingNoteServiceQuery for ReadingNoteService<'_> {
@@ -110,5 +111,18 @@ impl ReadingNoteServiceQuery for ReadingNoteService<'_> {
             .await?;
 
         Ok(reading_notes)
+    }
+
+    async fn list_titles(&self, user_id: Uuid) -> Result<Vec<String>, ReadingNoteServiceError> {
+        let mut titles = Entity::find()
+            .select_only()
+            .column(Column::Title)
+            .filter(Column::UserId.eq(user_id))
+            .order_by_desc(Column::UpdatedAt)
+            .into_tuple()
+            .all(self.db)
+            .await?;
+        titles.dedup();
+        Ok(titles)
     }
 }

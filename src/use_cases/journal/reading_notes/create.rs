@@ -1,14 +1,31 @@
-use db_adapters::{
-    reading_note_adapter::{CreateReadingNoteParams, ReadingNoteAdapter, ReadingNoteMutation},
-    CustomDbErr,
+use domain_services::{
+    reading_note_service::{
+        ReadingNoteCreateWithTagsParams, ReadingNoteService, ReadingNoteServiceError, ReadingNoteServiceMutation,
+    },
+    Db,
 };
 use entities::user as user_entity;
-use sea_orm::DbErr;
+use thiserror::Error;
 
-use crate::{
-    journal::reading_notes::types::{ReadingNoteCreateRequest, ReadingNoteVisible},
-    UseCaseError,
-};
+use crate::journal::reading_notes::types::{ReadingNoteCreateRequest, ReadingNoteVisible};
+
+#[derive(Debug, Error)]
+pub enum CreateReadingNoteError {
+    #[error("{0}")]
+    ValidationError(String),
+    #[error("{0}")]
+    InternalServerError(String),
+}
+impl From<ReadingNoteServiceError> for CreateReadingNoteError {
+    fn from(e: ReadingNoteServiceError) -> Self {
+        match e {
+            ReadingNoteServiceError::InvalidTagId() => {
+                Self::ValidationError("Invalid tag_id requested".to_string())
+            }
+            _ => Self::InternalServerError(e.to_string()),
+        }
+    }
+}
 
 #[tracing::instrument(
     fields(
@@ -24,34 +41,19 @@ use crate::{
 pub async fn create_reading_note<'a>(
     user: user_entity::Model,
     params: ReadingNoteCreateRequest,
-    reading_note_adapter: ReadingNoteAdapter<'a>,
-) -> Result<ReadingNoteVisible, UseCaseError> {
-    let reading_note = reading_note_adapter
-        .clone()
-        .create(CreateReadingNoteParams {
+    db: &Db,
+) -> Result<ReadingNoteVisible, CreateReadingNoteError> {
+    let reading_note_service = ReadingNoteService::init(db);
+    let reading_note = reading_note_service
+        .create_with_tags(ReadingNoteCreateWithTagsParams {
             title: params.title.clone(),
             page_number: params.page_number,
             text: params.text.clone(),
             date: params.date,
+            tag_ids: params.tag_ids,
             user_id: user.id,
         })
-        .await
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?;
+        .await?;
 
-    match reading_note_adapter
-        .link_tags(&reading_note, params.tag_ids.clone())
-        .await
-    {
-        Ok(_) => Ok(ReadingNoteVisible::from(reading_note)),
-        // FIXME: reading_note creation should be canceled.
-        Err(e) => match &e {
-            DbErr::Custom(ce) => match CustomDbErr::from(ce) {
-                CustomDbErr::NotFound => Err(UseCaseError::NotFound(
-                    "One or more of the tag_ids do not exist.".to_string(),
-                )),
-                _ => Err(UseCaseError::InternalServerError(format!("{:?}", e))),
-            },
-            _ => Err(UseCaseError::InternalServerError(format!("{:?}", e))),
-        },
-    }
+    Ok(ReadingNoteVisible::from(reading_note))
 }

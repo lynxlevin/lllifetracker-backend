@@ -1,14 +1,26 @@
-use actix_web::{http, test, HttpMessage};
+use actix_web::{
+    http,
+    test::{self, TestRequest},
+    HttpMessage,
+};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DbErr, DeriveColumn, EntityTrait, EnumIter, QueryFilter, QuerySelect,
 };
 use use_cases::journal::diaries::types::{DiaryUpdateRequest, DiaryVisible};
+use uuid::Uuid;
 
 use crate::utils::Connections;
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
 use entities::{diaries_tags, diary};
+
+fn get_client() -> TestRequest {
+    test::TestRequest::put()
+}
+fn get_uri(diary_id: Uuid) -> String {
+    format!("/api/diaries/{diary_id}")
+}
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveColumn)]
 enum QueryAs {
@@ -27,10 +39,7 @@ async fn happy_path() -> Result<(), DbErr> {
         tag_ids: vec![tag.id],
     };
 
-    let req = test::TestRequest::put()
-        .uri(&format!("/api/diaries/{}", diary.id))
-        .set_json(&form)
-        .to_request();
+    let req = get_client().uri(&get_uri(diary.id)).set_json(&form).to_request();
     req.extensions_mut().insert(user.clone());
 
     let res = test::call_service(&app, req).await;
@@ -61,8 +70,8 @@ async fn not_found_if_invalid_id() -> Result<(), DbErr> {
     let Connections { app, db, .. } = init_app().await?;
     let user = factory::user().insert(&db.db).await?;
 
-    let req = test::TestRequest::put()
-        .uri(&format!("/api/diaries/{}", uuid::Uuid::now_v7()))
+    let req = get_client()
+        .uri(&get_uri(Uuid::now_v7()))
         .set_json(DiaryUpdateRequest { text: None, date: chrono::Utc::now().date_naive(), tag_ids: vec![] })
         .to_request();
     req.extensions_mut().insert(user.clone());
@@ -79,8 +88,8 @@ async fn unauthorized_if_not_logged_in() -> Result<(), DbErr> {
     let user = factory::user().insert(&db.db).await?;
     let diary = factory::diary(user.id).insert(&db.db).await?;
 
-    let req = test::TestRequest::put()
-        .uri(&format!("/api/diaries/{}", diary.id))
+    let req = get_client()
+        .uri(&get_uri(diary.id))
         .set_json(DiaryUpdateRequest { text: diary.text, date: diary.date, tag_ids: vec![] })
         .to_request();
 
@@ -91,19 +100,40 @@ async fn unauthorized_if_not_logged_in() -> Result<(), DbErr> {
 }
 
 #[actix_web::test]
-async fn not_found_on_non_existent_tag_id() -> Result<(), DbErr> {
+async fn ignore_unrelated_tag_ids() -> Result<(), DbErr> {
     let Connections { app, db, .. } = init_app().await?;
-    let user = factory::user().insert(&db.db).await?;
+    let [user, other] = factory::get_users(&db).await?;
     let diary = factory::diary(user.id).insert(&db.db).await?;
+    let (_, other_tag) = factory::action(other.id).insert_with_tag(&db).await?;
+    let false_tag_id = Uuid::now_v7();
 
-    let req = test::TestRequest::put()
-        .uri(&format!("/api/diaries/{}", diary.id))
-        .set_json(DiaryUpdateRequest { text: diary.text, date: diary.date, tag_ids: vec![uuid::Uuid::now_v7()] })
-        .to_request();
+    let form = DiaryUpdateRequest {
+        text: None,
+        date: chrono::NaiveDate::from_ymd_opt(2024, 11, 3).unwrap(),
+        tag_ids: vec![other_tag.id, false_tag_id],
+    };
+
+    let req = get_client().uri(&get_uri(diary.id)).set_json(&form).to_request();
     req.extensions_mut().insert(user.clone());
 
     let res = test::call_service(&app, req).await;
-    assert_eq!(res.status(), http::StatusCode::NOT_FOUND);
+    assert_eq!(res.status(), http::StatusCode::OK);
+
+    let res: DiaryVisible = test::read_body_json(res).await;
+    assert_eq!(res.text, None);
+    assert_eq!(res.date, form.date);
+
+    let diary_in_db = diary::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
+    assert_eq!(diary_in_db.user_id, user.id);
+    assert_eq!(DiaryVisible::from(diary_in_db), res);
+
+    let linked_tag_ids: Vec<uuid::Uuid> = diaries_tags::Entity::find()
+        .column_as(diaries_tags::Column::TagId, QueryAs::TagId)
+        .filter(diaries_tags::Column::DiaryId.eq(res.id))
+        .into_values::<_, QueryAs>()
+        .all(&db.db)
+        .await?;
+    assert_eq!(linked_tag_ids.len(), 0);
 
     Ok(())
 }

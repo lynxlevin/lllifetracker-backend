@@ -1,10 +1,23 @@
-use db_adapters::thinking_note_adapter::{
-    ThinkingNoteAdapter, ThinkingNoteFilter, ThinkingNoteMutation, ThinkingNoteQuery,
+use domain_services::{
+    thinking_note_service::{ThinkingNoteService, ThinkingNoteServiceError, ThinkingNoteServiceMutation},
+    Db,
 };
 use entities::user as user_entity;
+use thiserror::Error;
 use uuid::Uuid;
 
-use crate::UseCaseError;
+#[derive(Debug, Error)]
+pub enum DeleteThinkingNoteError {
+    #[error("{0}")]
+    InternalServerError(String),
+}
+impl From<ThinkingNoteServiceError> for DeleteThinkingNoteError {
+    fn from(e: ThinkingNoteServiceError) -> Self {
+        match e {
+            _ => Self::InternalServerError(e.to_string()),
+        }
+    }
+}
 
 #[tracing::instrument(
     fields(
@@ -16,22 +29,9 @@ use crate::UseCaseError;
 pub async fn delete_thinking_note<'a>(
     user: user_entity::Model,
     thinking_note_id: Uuid,
-    thinking_note_adapter: ThinkingNoteAdapter<'a>,
-) -> Result<(), UseCaseError> {
-    let thinking_note = match thinking_note_adapter
-        .clone()
-        .filter_eq_user(&user)
-        .get_by_id(thinking_note_id)
-        .await
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?
-    {
-        Some(thinking_note) => thinking_note,
-        None => return Ok(()),
-    };
-
-    thinking_note_adapter
-        .delete(thinking_note)
-        .await
-        .map(|_| ())
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
+    db: &Db,
+) -> Result<(), DeleteThinkingNoteError> {
+    let thinking_note_service = ThinkingNoteService::init(db);
+    thinking_note_service.delete(thinking_note_id, user.id).await?;
+    Ok(())
 }

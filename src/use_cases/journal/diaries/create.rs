@@ -1,14 +1,27 @@
-use db_adapters::{
-    diary_adapter::{CreateDiaryParams, DiaryAdapter, DiaryMutation},
-    CustomDbErr,
+use domain_services::{
+    diary_service::{DiaryCreateWithTagsParams, DiaryService, DiaryServiceError, DiaryServiceMutation},
+    Db,
 };
 use entities::user as user_entity;
-use sea_orm::DbErr;
+use thiserror::Error;
 
-use crate::{
-    journal::diaries::types::{DiaryCreateRequest, DiaryVisible},
-    UseCaseError,
-};
+use crate::journal::diaries::types::{DiaryCreateRequest, DiaryVisible};
+
+#[derive(Debug, Error)]
+pub enum CreateDiaryError {
+    #[error("{0}")]
+    ValidationError(String),
+    #[error("{0}")]
+    InternalServerError(String),
+}
+impl From<DiaryServiceError> for CreateDiaryError {
+    fn from(e: DiaryServiceError) -> Self {
+        match e {
+            DiaryServiceError::InvalidTagId() => Self::ValidationError("Invalid tag_id requested".to_string()),
+            _ => Self::InternalServerError(e.to_string()),
+        }
+    }
+}
 
 #[tracing::instrument(
     fields(
@@ -19,32 +32,17 @@ use crate::{
 pub async fn create_diary<'a>(
     user: user_entity::Model,
     params: DiaryCreateRequest,
-    diary_adapter: DiaryAdapter<'a>,
-) -> Result<DiaryVisible, UseCaseError> {
-    let diary = match diary_adapter
-        .clone()
-        .create(CreateDiaryParams { text: params.text.clone(), date: params.date, user_id: user.id })
-        .await
-    {
-        Ok(diary) => diary,
-        Err(e) => match &e {
-            _ => return Err(UseCaseError::InternalServerError(format!("{:?}", e))),
-        },
-    };
+    db: &Db,
+) -> Result<DiaryVisible, CreateDiaryError> {
+    let diary_service = DiaryService::init(db);
+    let diary = diary_service
+        .create_with_tags(DiaryCreateWithTagsParams {
+            text: params.text.clone(),
+            date: params.date,
+            tag_ids: params.tag_ids,
+            user_id: user.id,
+        })
+        .await?;
 
-    match diary_adapter.link_tags(&diary, params.tag_ids.clone()).await {
-        Ok(_) => Ok(DiaryVisible::from(diary)),
-        Err(e) => match &e {
-            // FIXME: diary creation should be canceled.
-            DbErr::Custom(ce) => match CustomDbErr::from(ce) {
-                CustomDbErr::NotFound => {
-                    return Err(UseCaseError::NotFound(
-                        "One or more of the tag_ids do not exist.".to_string(),
-                    ))
-                }
-                _ => return Err(UseCaseError::InternalServerError(format!("{:?}", e))),
-            },
-            _ => return Err(UseCaseError::InternalServerError(format!("{:?}", e))),
-        },
-    }
+    Ok(DiaryVisible::from(diary))
 }

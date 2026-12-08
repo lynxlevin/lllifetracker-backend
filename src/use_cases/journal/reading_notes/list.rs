@@ -1,11 +1,11 @@
-use db_adapters::{
-    reading_note_adapter::{
-        ReadingNoteAdapter, ReadingNoteFilter, ReadingNoteJoin, ReadingNoteOrder, ReadingNoteQuery,
-        ReadingNoteWithTag,
+use domain_services::{
+    reading_note_service::{
+        ReadingNoteService, ReadingNoteServiceError, ReadingNoteServiceQuery, ReadingNoteWithTag,
     },
-    Order::{Asc, Desc},
+    Db,
 };
 use entities::user as user_entity;
+use thiserror::Error;
 use uuid::Uuid;
 
 use crate::{
@@ -14,8 +14,22 @@ use crate::{
         types::IntoJournalVisibleWithTags,
     },
     tags::types::TagVisible,
-    UseCaseError,
 };
+
+#[derive(Debug, Error)]
+pub enum ListReadingNoteError {
+    #[error("{0}")]
+    ValidationError(String),
+    #[error("{0}")]
+    InternalServerError(String),
+}
+impl From<ReadingNoteServiceError> for ListReadingNoteError {
+    fn from(e: ReadingNoteServiceError) -> Self {
+        match e {
+            _ => Self::InternalServerError(e.to_string()),
+        }
+    }
+}
 
 #[tracing::instrument(
     fields(
@@ -26,55 +40,35 @@ use crate::{
 )]
 pub async fn list_reading_notes<'a>(
     user: user_entity::Model,
-    reading_note_adapter: ReadingNoteAdapter<'a>,
+    db: &Db,
     params: ReadingNoteListQuery,
-) -> Result<Vec<ReadingNoteVisibleWithTags>, UseCaseError> {
+) -> Result<Vec<ReadingNoteVisibleWithTags>, ListReadingNoteError> {
     let params = validate_params(params)?;
-    let reading_notes = reading_note_adapter
-        .join_tags()
-        .join_my_way_via_tags()
-        .filter_eq_user(&user)
-        .order_by_date(Desc)
-        .order_by_created_at(Desc)
-        .order_by_ambition_created_at_nulls_last(Asc)
-        .order_by_direction_created_at_nulls_last(Asc)
-        .order_by_action_created_at_nulls_last(Asc)
-        .order_by_tag_created_at_nulls_last(Asc)
-        .get_all_with_tags()
-        .await
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?;
+    let reading_note_service = ReadingNoteService::init(db);
+    let reading_notes = reading_note_service
+        // MYMEMO: validate_paramsをparse_paramsにしてリファクタ
+        .search(user.id, vec![], params.tag_id_or.or(Some(vec![])).unwrap())
+        .await?;
 
     let mut res: Vec<ReadingNoteVisibleWithTags> = vec![];
     for reading_note in reading_notes {
+        let tag = match reading_note.tag_id {
+            Some(_) => Some(TagVisible {
+                id: reading_note.tag_id.unwrap(),
+                name: reading_note.tag_name.clone().unwrap(),
+                r#type: reading_note.tag_type.unwrap(),
+                created_at: reading_note.tag_created_at.unwrap(),
+            }),
+            None => None,
+        };
         if first_to_process(&res, &reading_note) {
-            let tags = match reading_note.tag_id {
-                Some(_) => vec![Into::<TagVisible>::into(&reading_note)],
-                None => vec![],
-            };
-            let res_reading_note = ReadingNoteVisibleWithTags::from((reading_note, tags));
+            let res_reading_note = ReadingNoteVisibleWithTags::from((reading_note, tag));
             res.push(res_reading_note);
         } else {
-            if let Some(_) = reading_note.tag_id {
-                res.last_mut()
-                    .unwrap()
-                    .push_tag(Into::<TagVisible>::into(&reading_note));
+            if let Some(t) = tag {
+                res.last_mut().unwrap().push_tag(t);
             }
         }
-    }
-
-    // NOTE: This filtering cannot be done in Db query.
-    // If done in DB query, tags not in tag_id_or will be returned.
-    if let Some(tag_id_or) = params.tag_id_or {
-        res = res
-            .into_iter()
-            .filter(|reading_note| {
-                reading_note
-                    .tags
-                    .iter()
-                    .find(|tag| tag_id_or.contains(&tag.id))
-                    .is_some()
-            })
-            .collect();
     }
 
     Ok(res)
@@ -84,13 +78,14 @@ struct QueryParam {
     tag_id_or: Option<Vec<Uuid>>,
 }
 
-fn validate_params(params: ReadingNoteListQuery) -> Result<QueryParam, UseCaseError> {
+fn validate_params(params: ReadingNoteListQuery) -> Result<QueryParam, ListReadingNoteError> {
     let tag_id_or: Option<Vec<Uuid>> = params.tag_id_or.and_then(|tag_id_or| {
         Some(
             tag_id_or
                 .split(',')
                 .map(|tag_id| {
-                    Uuid::parse_str(tag_id).map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
+                    Uuid::parse_str(tag_id)
+                        .map_err(|_| ListReadingNoteError::ValidationError("Invalid tag_id format.".to_string()))
                 })
                 .filter(|tag_id| tag_id.is_ok())
                 .map(|tag_id| tag_id.unwrap())

@@ -1,8 +1,23 @@
-use db_adapters::diary_adapter::{DiaryAdapter, DiaryFilter, DiaryMutation, DiaryQuery};
+use domain_services::{
+    diary_service::{DiaryService, DiaryServiceError, DiaryServiceMutation},
+    Db,
+};
 use entities::user as user_entity;
+use thiserror::Error;
 use uuid::Uuid;
 
-use crate::UseCaseError;
+#[derive(Debug, Error)]
+pub enum DeleteDiaryError {
+    #[error("{0}")]
+    InternalServerError(String),
+}
+impl From<DiaryServiceError> for DeleteDiaryError {
+    fn from(e: DiaryServiceError) -> Self {
+        match e {
+            _ => Self::InternalServerError(e.to_string()),
+        }
+    }
+}
 
 #[tracing::instrument(
     fields(
@@ -11,24 +26,8 @@ use crate::UseCaseError;
     ),
     skip_all
 )]
-pub async fn delete_diary<'a>(
-    user: user_entity::Model,
-    diary_id: Uuid,
-    diary_adapter: DiaryAdapter<'a>,
-) -> Result<(), UseCaseError> {
-    let diary = match diary_adapter
-        .clone()
-        .filter_eq_user(&user)
-        .get_by_id(diary_id)
-        .await
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?
-    {
-        Some(diary) => diary,
-        None => return Ok(()),
-    };
-    diary_adapter
-        .delete(diary)
-        .await
-        .map(|_| ())
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
+pub async fn delete_diary<'a>(user: user_entity::Model, diary_id: Uuid, db: &Db) -> Result<(), DeleteDiaryError> {
+    let diary_service = DiaryService::init(db);
+    diary_service.delete(diary_id, user.id).await?;
+    Ok(())
 }

@@ -1,9 +1,7 @@
-mod journal;
 mod my_way;
 pub mod tag_adapter;
 pub mod user_adapter;
 
-pub use journal::*;
 pub use my_way::*;
 
 use core::fmt;

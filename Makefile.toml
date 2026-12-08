@@ -18,21 +18,15 @@ workspace = false
 command = "cargo"
 args = ["test", "--no-fail-fast", "--all-targets", "--workspace"]
 
-[tasks.test_quiet]
-workspace = false
-command = "cargo"
-args = ["test", "-q", "--no-fail-fast", "--all-targets", "--workspace"]
-
 [tasks.tt]
+workspace = false
+dependencies = [
+    "_test"
+]
+
+[tasks.tt_clean]
 workspace = false
 dependencies = [
     "init_test_db",
     "_test"
-]
-
-[tasks.tq]
-workspace = false
-dependencies = [
-    "init_test_db",
-    "test_quiet"
 ]
