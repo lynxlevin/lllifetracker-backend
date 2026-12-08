@@ -1,11 +1,9 @@
 use std::collections::VecDeque;
 
+use domain_services::Db;
 use futures::join;
 
-use db_adapters::{
-    diary_adapter::DiaryAdapter, reading_note_adapter::ReadingNoteAdapter,
-    thinking_note_adapter::ThinkingNoteAdapter,
-};
+use db_adapters::{reading_note_adapter::ReadingNoteAdapter, thinking_note_adapter::ThinkingNoteAdapter};
 use entities::user as user_entity;
 
 use crate::{
@@ -28,15 +26,11 @@ use crate::{
 pub async fn list_journals<'a>(
     user: user_entity::Model,
     query: JournalListQuery,
-    diary_adapter: DiaryAdapter<'a>,
+    db: &Db,
     reading_note_adapter: ReadingNoteAdapter<'a>,
     thinking_note_adapter: ThinkingNoteAdapter<'a>,
 ) -> Result<Vec<JournalVisibleWithTags>, UseCaseError> {
-    let diaries_future = list_diaries(
-        user.clone(),
-        diary_adapter,
-        DiaryListQuery { tag_id_or: query.tag_id_or.clone() },
-    );
+    let diaries_future = list_diaries(user.clone(), db, DiaryListQuery { tag_id_or: query.tag_id_or.clone() });
     let reading_notes_future = list_reading_notes(
         user.clone(),
         reading_note_adapter,
@@ -49,7 +43,10 @@ pub async fn list_journals<'a>(
     );
     let (diaries, reading_notes, thinking_notes) =
         join!(diaries_future, reading_notes_future, thinking_notes_future);
-    let mut diaries = diaries?.into_iter().collect::<VecDeque<_>>();
+    let mut diaries = diaries
+        .map_err(|e| UseCaseError::InternalServerError(e.to_string()))?
+        .into_iter()
+        .collect::<VecDeque<_>>();
     let mut reading_notes = reading_notes?.into_iter().collect::<VecDeque<_>>();
     let mut thinking_notes = thinking_notes?.into_iter().collect::<VecDeque<_>>();
 

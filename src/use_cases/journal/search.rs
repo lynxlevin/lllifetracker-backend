@@ -139,29 +139,24 @@ async fn get_diaries(
 
     let mut res: Vec<DiaryVisibleWithTags> = vec![];
     for diary in diaries {
+        let tag = match diary.tag_id {
+            Some(_) => {
+                let diary_ = diary.clone();
+                Some(TagVisible {
+                    id: diary_.tag_id.unwrap(),
+                    name: diary_.tag_name.unwrap(),
+                    r#type: diary_.tag_type.unwrap(),
+                    created_at: diary_.tag_created_at.unwrap(),
+                })
+            }
+            None => None,
+        };
         if res.is_empty() || res.last().unwrap().id != diary.id {
-            let tags = match diary.tag_id {
-                Some(_) => {
-                    let diary_ = diary.clone();
-                    vec![TagVisible {
-                        id: diary_.tag_id.unwrap(),
-                        name: diary_.tag_name.unwrap(),
-                        r#type: diary_.tag_type.unwrap(),
-                        created_at: diary_.tag_created_at.unwrap(),
-                    }]
-                }
-                None => vec![],
-            };
-            let res_diary = DiaryVisibleWithTags::from((diary, tags));
+            let res_diary = DiaryVisibleWithTags::from((diary, tag));
             res.push(res_diary);
         } else {
-            if let Some(_) = diary.tag_id {
-                res.last_mut().unwrap().push_tag(TagVisible {
-                    id: diary.tag_id.unwrap(),
-                    name: diary.tag_name.unwrap(),
-                    r#type: diary.tag_type.unwrap(),
-                    created_at: diary.tag_created_at.unwrap(),
-                });
+            if let Some(t) = tag {
+                res.last_mut().unwrap().push_tag(t);
             }
         }
     }

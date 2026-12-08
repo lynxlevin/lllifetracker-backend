@@ -4,10 +4,7 @@ use actix_web::{
     HttpResponse,
 };
 use common::db::Db;
-use db_adapters::{
-    diary_adapter::DiaryAdapter, reading_note_adapter::ReadingNoteAdapter,
-    thinking_note_adapter::ThinkingNoteAdapter,
-};
+use db_adapters::{reading_note_adapter::ReadingNoteAdapter, thinking_note_adapter::ThinkingNoteAdapter};
 use entities::user as user_entity;
 use use_cases::journal::{list::list_journals, types::JournalListQuery};
 
@@ -23,7 +20,7 @@ pub async fn list_journals_endpoint(
         Some(user) => match list_journals(
             user.into_inner(),
             query.into_inner(),
-            DiaryAdapter::init(&db),
+            &db,
             ReadingNoteAdapter::init(&db),
             ThinkingNoteAdapter::init(&db),
         )

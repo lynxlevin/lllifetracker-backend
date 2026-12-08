@@ -18,7 +18,7 @@ use entities::{
     user,
 };
 
-use crate::{tag_adapter::TagWithName, CustomDbErr};
+use crate::CustomDbErr;
 
 #[derive(Clone)]
 pub struct ReadingNoteAdapter<'a> {
@@ -135,18 +135,6 @@ pub struct ReadingNoteWithTag {
     pub tag_name: Option<String>,
     pub tag_type: Option<TagType>,
     pub tag_created_at: Option<DateTime<FixedOffset>>,
-}
-
-impl Into<TagWithName> for &ReadingNoteWithTag {
-    /// Unsafe: panics if tag_id, tag_name, tag_type, tag_created_at are None.
-    fn into(self) -> TagWithName {
-        TagWithName {
-            id: self.tag_id.unwrap(),
-            name: self.tag_name.clone().unwrap(),
-            r#type: self.tag_type.clone().unwrap(),
-            created_at: self.tag_created_at.unwrap(),
-        }
-    }
 }
 
 #[derive(EnumIter, DeriveColumn, Clone, Copy, Debug)]
