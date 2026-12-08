@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
+use chrono::{DateTime, FixedOffset, Utc};
 use entities::{
     tag,
     thinking_note::{ActiveModel, Column, Entity, Model},
@@ -42,11 +42,11 @@ pub trait ThinkingNoteServiceMutation {
         &self,
         params: ThinkingNoteUpdateWithTagsParams,
     ) -> impl Future<Output = Result<Model, ThinkingNoteServiceError>>;
-    // fn delete(
-    //     &self,
-    //     thinking_note_id: Uuid,
-    //     user_id: Uuid,
-    // ) -> impl Future<Output = Result<(), ThinkingNoteServiceError>>;
+    fn delete(
+        &self,
+        thinking_note_id: Uuid,
+        user_id: Uuid,
+    ) -> impl Future<Output = Result<(), ThinkingNoteServiceError>>;
 }
 
 impl ThinkingNoteServiceMutation for ThinkingNoteService<'_> {
@@ -166,14 +166,14 @@ impl ThinkingNoteServiceMutation for ThinkingNoteService<'_> {
         Ok(thinking_note)
     }
 
-    // async fn delete(&self, thinking_note_id: Uuid, user_id: Uuid) -> Result<(), ThinkingNoteServiceError> {
-    //     Entity::delete_by_id(thinking_note_id)
-    //         .filter(Column::UserId.eq(user_id))
-    //         .exec(self.db)
-    //         .await?;
+    async fn delete(&self, thinking_note_id: Uuid, user_id: Uuid) -> Result<(), ThinkingNoteServiceError> {
+        Entity::delete_by_id(thinking_note_id)
+            .filter(Column::UserId.eq(user_id))
+            .exec(self.db)
+            .await?;
 
-    //     Ok(())
-    // }
+        Ok(())
+    }
 }
 
 fn map_thinking_notes_tags_db_error(e: DbErr) -> ThinkingNoteServiceError {
