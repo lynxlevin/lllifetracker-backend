@@ -3,12 +3,12 @@ use actix_web::{
     web::{Data, Path, ReqData},
     HttpResponse,
 };
-use common::db::Db;
-use db_adapters::reading_note_adapter::ReadingNoteAdapter;
+use common::{
+    db::Db,
+    errors::error_responses::{response_401, response_500},
+};
 use entities::user as user_entity;
-use use_cases::journal::reading_notes::delete::delete_reading_note;
-
-use crate::utils::{response_401, response_500};
+use use_cases::journal::reading_notes::delete::{delete_reading_note, DeleteReadingNoteError};
 
 #[derive(serde::Deserialize, Debug, serde::Serialize)]
 struct PathParam {
@@ -22,18 +22,12 @@ pub async fn delete_reading_note_endpoint(
     path_param: Path<PathParam>,
 ) -> HttpResponse {
     match user {
-        Some(user) => {
-            match delete_reading_note(
-                user.into_inner(),
-                path_param.reading_note_id,
-                ReadingNoteAdapter::init(&db),
-            )
-            .await
-            {
-                Ok(_) => HttpResponse::NoContent().finish(),
-                Err(e) => response_500(e),
-            }
-        }
+        Some(user) => match delete_reading_note(user.into_inner(), path_param.reading_note_id, &db).await {
+            Ok(_) => HttpResponse::NoContent().finish(),
+            Err(e) => match e {
+                DeleteReadingNoteError::InternalServerError(_) => response_500(e),
+            },
+        },
         None => response_401(),
     }
 }

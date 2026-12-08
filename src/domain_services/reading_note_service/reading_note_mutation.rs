@@ -42,11 +42,11 @@ pub trait ReadingNoteServiceMutation {
         &self,
         params: ReadingNoteUpdateWithTagsParams,
     ) -> impl Future<Output = Result<Model, ReadingNoteServiceError>>;
-    // fn delete(
-    //     &self,
-    //     reading_note_id: Uuid,
-    //     user_id: Uuid,
-    // ) -> impl Future<Output = Result<(), ReadingNoteServiceError>>;
+    fn delete(
+        &self,
+        reading_note_id: Uuid,
+        user_id: Uuid,
+    ) -> impl Future<Output = Result<(), ReadingNoteServiceError>>;
 }
 
 impl ReadingNoteServiceMutation for ReadingNoteService<'_> {
@@ -166,14 +166,14 @@ impl ReadingNoteServiceMutation for ReadingNoteService<'_> {
         Ok(reading_note)
     }
 
-    // async fn delete(&self, reading_note_id: Uuid, user_id: Uuid) -> Result<(), ReadingNoteServiceError> {
-    //     Entity::delete_by_id(reading_note_id)
-    //         .filter(Column::UserId.eq(user_id))
-    //         .exec(self.db)
-    //         .await?;
+    async fn delete(&self, reading_note_id: Uuid, user_id: Uuid) -> Result<(), ReadingNoteServiceError> {
+        Entity::delete_by_id(reading_note_id)
+            .filter(Column::UserId.eq(user_id))
+            .exec(self.db)
+            .await?;
 
-    //     Ok(())
-    // }
+        Ok(())
+    }
 }
 
 fn map_reading_notes_tags_db_error(e: DbErr) -> ReadingNoteServiceError {
