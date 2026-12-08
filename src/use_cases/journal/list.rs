@@ -4,16 +4,31 @@ use domain_services::Db;
 use futures::join;
 
 use entities::user as user_entity;
+use thiserror::Error;
 
-use crate::{
-    journal::{
-        diaries::{list::list_diaries, types::DiaryListQuery},
-        reading_notes::{list::list_reading_notes, types::ReadingNoteListQuery},
-        thinking_notes::{list::list_thinking_notes, types::ThinkingNoteListQuery},
-        types::{IntoJournalVisibleWithTags, JournalListQuery, JournalVisibleWithTags},
+use crate::journal::{
+    diaries::{
+        list::{list_diaries, ListDiaryError},
+        types::DiaryListQuery,
     },
-    UseCaseError,
+    reading_notes::{
+        list::{list_reading_notes, ListReadingNoteError},
+        types::ReadingNoteListQuery,
+    },
+    thinking_notes::{
+        list::{list_thinking_notes, ListThinkingNotesError},
+        types::ThinkingNoteListQuery,
+    },
+    types::{IntoJournalVisibleWithTags, JournalListQuery, JournalVisibleWithTags},
 };
+
+#[derive(Debug, Error)]
+pub enum ListJournalError {
+    #[error("{0}")]
+    ValidationError(String),
+    #[error("{0}")]
+    InternalServerError(String),
+}
 
 #[tracing::instrument(
     fields(
@@ -26,7 +41,7 @@ pub async fn list_journals<'a>(
     user: user_entity::Model,
     query: JournalListQuery,
     db: &Db,
-) -> Result<Vec<JournalVisibleWithTags>, UseCaseError> {
+) -> Result<Vec<JournalVisibleWithTags>, ListJournalError> {
     let diaries_future = list_diaries(user.clone(), db, DiaryListQuery { tag_id_or: query.tag_id_or.clone() });
     let reading_notes_future = list_reading_notes(
         user.clone(),
@@ -41,15 +56,24 @@ pub async fn list_journals<'a>(
     let (diaries, reading_notes, thinking_notes) =
         join!(diaries_future, reading_notes_future, thinking_notes_future);
     let mut diaries = diaries
-        .map_err(|e| UseCaseError::InternalServerError(e.to_string()))?
+        .map_err(|e| match e {
+            ListDiaryError::ValidationError(message) => ListJournalError::ValidationError(message),
+            ListDiaryError::InternalServerError(_) => ListJournalError::InternalServerError(e.to_string()),
+        })?
         .into_iter()
         .collect::<VecDeque<_>>();
     let mut reading_notes = reading_notes
-        .map_err(|e| UseCaseError::InternalServerError(e.to_string()))?
+        .map_err(|e| match e {
+            ListReadingNoteError::ValidationError(message) => ListJournalError::ValidationError(message),
+            ListReadingNoteError::InternalServerError(_) => ListJournalError::InternalServerError(e.to_string()),
+        })?
         .into_iter()
         .collect::<VecDeque<_>>();
     let mut thinking_notes = thinking_notes
-        .map_err(|e| UseCaseError::InternalServerError(e.to_string()))?
+        .map_err(|e| match e {
+            ListThinkingNotesError::ValidationError(message) => ListJournalError::ValidationError(message),
+            ListThinkingNotesError::InternalServerError(_) => ListJournalError::InternalServerError(e.to_string()),
+        })?
         .into_iter()
         .collect::<VecDeque<_>>();
 
