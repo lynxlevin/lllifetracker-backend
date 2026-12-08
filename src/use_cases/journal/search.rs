@@ -197,33 +197,25 @@ async fn get_thinking_notes(
     text_query: Vec<String>,
     tag_ids: Vec<Uuid>,
 ) -> Result<Vec<ThinkingNoteVisibleWithTags>, SearchJournalError> {
-    let thinking_notes = thinking_note_service.search(user.id, text_query, tag_ids).await?;
+    let thinking_notes = thinking_note_service.search(user.id, text_query, tag_ids, None).await?;
 
     let mut res: Vec<ThinkingNoteVisibleWithTags> = vec![];
     for thinking_note in thinking_notes {
+        let tag = match thinking_note.tag_id {
+            Some(_) => Some(TagVisible {
+                id: thinking_note.tag_id.unwrap(),
+                name: thinking_note.tag_name.clone().unwrap(),
+                r#type: thinking_note.tag_type.unwrap(),
+                created_at: thinking_note.tag_created_at.unwrap(),
+            }),
+            None => None,
+        };
         if res.is_empty() || res.last().unwrap().id != thinking_note.id {
-            let tags = match thinking_note.tag_id {
-                Some(_) => {
-                    let thinking_note_ = thinking_note.clone();
-                    vec![TagVisible {
-                        id: thinking_note_.tag_id.unwrap(),
-                        name: thinking_note_.tag_name.unwrap(),
-                        r#type: thinking_note_.tag_type.unwrap(),
-                        created_at: thinking_note_.tag_created_at.unwrap(),
-                    }]
-                }
-                None => vec![],
-            };
-            let res_thinking_note = ThinkingNoteVisibleWithTags::from((thinking_note, tags));
+            let res_thinking_note = ThinkingNoteVisibleWithTags::from((thinking_note, tag));
             res.push(res_thinking_note);
         } else {
-            if let Some(_) = thinking_note.tag_id {
-                res.last_mut().unwrap().push_tag(TagVisible {
-                    id: thinking_note.tag_id.unwrap(),
-                    name: thinking_note.tag_name.unwrap(),
-                    r#type: thinking_note.tag_type.unwrap(),
-                    created_at: thinking_note.tag_created_at.unwrap(),
-                });
+            if let Some(t) = tag {
+                res.last_mut().unwrap().push_tag(t);
             }
         }
     }

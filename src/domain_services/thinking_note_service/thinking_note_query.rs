@@ -36,6 +36,7 @@ pub trait ThinkingNoteServiceQuery {
         user_id: Uuid,
         text_query: Vec<String>,
         tag_ids: Vec<Uuid>,
+        resolved_at_is_null: Option<bool>,
     ) -> impl Future<Output = Result<Vec<ThinkingNoteWithTag>, ThinkingNoteServiceError>>;
 }
 
@@ -45,6 +46,7 @@ impl ThinkingNoteServiceQuery for ThinkingNoteService<'_> {
         user_id: Uuid,
         text_query: Vec<String>,
         tag_ids: Vec<Uuid>,
+        resolved_at_is_null: Option<bool>,
     ) -> Result<Vec<ThinkingNoteWithTag>, ThinkingNoteServiceError> {
         let mut thinking_note_ids_query = Entity::find()
             .join_rev(LeftJoin, thinking_note_tags::Relation::ThinkingNote.def())
@@ -66,6 +68,12 @@ impl ThinkingNoteServiceQuery for ThinkingNoteService<'_> {
         if tag_ids.len() > 0 {
             thinking_note_ids_query =
                 thinking_note_ids_query.filter(thinking_note_tags::Column::TagId.is_in(tag_ids))
+        }
+        if let Some(is_null) = resolved_at_is_null {
+            thinking_note_ids_query = match is_null {
+                true => thinking_note_ids_query.filter(Column::ResolvedAt.is_null()),
+                false => thinking_note_ids_query.filter(Column::ResolvedAt.is_not_null()),
+            }
         }
         let thinking_note_ids: Vec<Uuid> = thinking_note_ids_query.into_tuple().all(self.db).await?;
 

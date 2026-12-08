@@ -4,7 +4,6 @@ use actix_web::{
     HttpResponse,
 };
 use common::db::Db;
-use db_adapters::thinking_note_adapter::ThinkingNoteAdapter;
 use entities::user as user_entity;
 use use_cases::journal::{list::list_journals, types::JournalListQuery};
 
@@ -17,14 +16,7 @@ pub async fn list_journals_endpoint(
     query: Query<JournalListQuery>,
 ) -> HttpResponse {
     match user {
-        Some(user) => match list_journals(
-            user.into_inner(),
-            query.into_inner(),
-            &db,
-            ThinkingNoteAdapter::init(&db),
-        )
-        .await
-        {
+        Some(user) => match list_journals(user.into_inner(), query.into_inner(), &db).await {
             Ok(res) => HttpResponse::Ok().json(res),
             Err(e) => response_500(e),
         },

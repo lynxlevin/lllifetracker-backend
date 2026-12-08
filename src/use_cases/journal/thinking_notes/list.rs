@@ -1,11 +1,11 @@
-use db_adapters::{
-    thinking_note_adapter::{
-        ThinkingNoteAdapter, ThinkingNoteFilter, ThinkingNoteJoin, ThinkingNoteOrder, ThinkingNoteQuery,
-        ThinkingNoteWithTag,
+use domain_services::{
+    thinking_note_service::{
+        ThinkingNoteService, ThinkingNoteServiceError, ThinkingNoteServiceQuery, ThinkingNoteWithTag,
     },
-    Order::{Asc, Desc},
+    Db,
 };
 use entities::user as user_entity;
+use thiserror::Error;
 use uuid::Uuid;
 
 use crate::{
@@ -14,8 +14,22 @@ use crate::{
         types::IntoJournalVisibleWithTags,
     },
     tags::types::TagVisible,
-    UseCaseError,
 };
+
+#[derive(Debug, Error)]
+pub enum ListThinkingNotesError {
+    #[error("{0}")]
+    ValidationError(String),
+    #[error("{0}")]
+    InternalServerError(String),
+}
+impl From<ThinkingNoteServiceError> for ListThinkingNotesError {
+    fn from(e: ThinkingNoteServiceError) -> Self {
+        match e {
+            _ => Self::InternalServerError(e.to_string()),
+        }
+    }
+}
 
 #[tracing::instrument(
     fields(
@@ -27,78 +41,58 @@ use crate::{
 )]
 pub async fn list_thinking_notes<'a>(
     user: user_entity::Model,
+    db: &Db,
     params: ThinkingNoteListQuery,
-    thinking_note_adapter: ThinkingNoteAdapter<'a>,
-) -> Result<Vec<ThinkingNoteVisibleWithTags>, UseCaseError> {
+) -> Result<Vec<ThinkingNoteVisibleWithTags>, ListThinkingNotesError> {
     let params = validate_params(params)?;
-    let mut query = thinking_note_adapter
-        .join_tags()
-        .join_my_way_via_tags()
-        .filter_eq_user(&user);
-
-    if let Some(resolved) = params.resolved {
-        query = query.filter_null_resolved_at(!resolved);
-    }
-
-    let thinking_notes = query
-        .order_by_resolved_at_nulls_first(Desc)
-        .order_by_updated_at(Desc)
-        .order_by_ambition_created_at_nulls_last(Asc)
-        .order_by_direction_created_at_nulls_last(Asc)
-        .order_by_action_created_at_nulls_last(Asc)
-        .order_by_tag_created_at_nulls_last(Asc)
-        .get_all_with_tags()
-        .await
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?;
+    let thinking_note_service = ThinkingNoteService::init(db);
+    let thinking_notes = thinking_note_service
+        // MYMEMO: validate_paramsをparse_paramsにしてリファクタ
+        .search(
+            user.id,
+            vec![],
+            params.tag_id_or.or(Some(vec![])).unwrap(),
+            params.resolved_at_is_null,
+        )
+        .await?;
 
     let mut res: Vec<ThinkingNoteVisibleWithTags> = vec![];
     for thinking_note in thinking_notes {
+        let tag = match thinking_note.tag_id {
+            Some(_) => Some(TagVisible {
+                id: thinking_note.tag_id.unwrap(),
+                name: thinking_note.tag_name.clone().unwrap(),
+                r#type: thinking_note.tag_type.unwrap(),
+                created_at: thinking_note.tag_created_at.unwrap(),
+            }),
+            None => None,
+        };
         if first_to_process(&res, &thinking_note) {
-            let tags = match thinking_note.tag_id {
-                Some(_) => vec![Into::<TagVisible>::into(&thinking_note)],
-                None => vec![],
-            };
-            let res_thinking_note = ThinkingNoteVisibleWithTags::from((thinking_note, tags));
+            let res_thinking_note = ThinkingNoteVisibleWithTags::from((thinking_note, tag));
             res.push(res_thinking_note);
         } else {
-            if let Some(_) = thinking_note.tag_id {
-                res.last_mut()
-                    .unwrap()
-                    .push_tag(Into::<TagVisible>::into(&thinking_note));
+            if let Some(t) = tag {
+                res.last_mut().unwrap().push_tag(t);
             }
         }
-    }
-
-    // NOTE: This filtering cannot be done in Db query.
-    // If done in DB query, tags not in tag_id_or will be returned.
-    if let Some(tag_id_or) = params.tag_id_or {
-        res = res
-            .into_iter()
-            .filter(|thinking_note| {
-                thinking_note
-                    .tags
-                    .iter()
-                    .find(|tag| tag_id_or.contains(&tag.id))
-                    .is_some()
-            })
-            .collect();
     }
 
     Ok(res)
 }
 
 struct QueryParam {
-    resolved: Option<bool>,
+    resolved_at_is_null: Option<bool>,
     tag_id_or: Option<Vec<Uuid>>,
 }
 
-fn validate_params(params: ThinkingNoteListQuery) -> Result<QueryParam, UseCaseError> {
+fn validate_params(params: ThinkingNoteListQuery) -> Result<QueryParam, ListThinkingNotesError> {
     let tag_id_or: Option<Vec<Uuid>> = params.tag_id_or.and_then(|tag_id_or| {
         Some(
             tag_id_or
                 .split(',')
                 .map(|tag_id| {
-                    Uuid::parse_str(tag_id).map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
+                    Uuid::parse_str(tag_id)
+                        .map_err(|_| ListThinkingNotesError::ValidationError("Invalid tag_id format.".to_string()))
                 })
                 .filter(|tag_id| tag_id.is_ok())
                 .map(|tag_id| tag_id.unwrap())
@@ -106,7 +100,7 @@ fn validate_params(params: ThinkingNoteListQuery) -> Result<QueryParam, UseCaseE
         )
     });
 
-    Ok(QueryParam { tag_id_or, resolved: params.resolved })
+    Ok(QueryParam { tag_id_or, resolved_at_is_null: params.resolved.map(|r| !r) })
 }
 
 fn first_to_process(res: &Vec<ThinkingNoteVisibleWithTags>, thinking_note: &ThinkingNoteWithTag) -> bool {
