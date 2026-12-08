@@ -12,6 +12,8 @@ pub use thinking_note_query::*;
 pub enum ThinkingNoteServiceError {
     #[error(transparent)]
     DbErr(#[from] sea_orm::DbErr),
+    #[error("ThinkingNote not found.")]
+    ThinkingNoteNotFound(),
     #[error("Invalid tag id requested.")]
     InvalidTagId(),
 }

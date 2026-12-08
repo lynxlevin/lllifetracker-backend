@@ -17,7 +17,7 @@ use common::factory::{self, *};
 use entities::{reading_note, reading_notes_tags};
 
 fn get_client() -> TestRequest {
-    test::TestRequest::put()
+    TestRequest::put()
 }
 fn get_uri(reading_note_id: Uuid) -> String {
     format!("/api/reading_notes/{reading_note_id}")

@@ -1,18 +1,38 @@
-use db_adapters::{
-    thinking_note_adapter::{
-        ThinkingNoteAdapter, ThinkingNoteFilter, ThinkingNoteJoin, ThinkingNoteMutation, ThinkingNoteQuery,
-        UpdateThinkingNoteParams,
+use domain_services::{
+    thinking_note_service::{
+        ThinkingNoteService, ThinkingNoteServiceError, ThinkingNoteServiceMutation,
+        ThinkingNoteUpdateWithTagsParams,
     },
-    CustomDbErr,
+    Db,
 };
-use entities::{tag, thinking_note, user as user_entity};
-use sea_orm::DbErr;
+use entities::user as user_entity;
+use thiserror::Error;
 use uuid::Uuid;
 
-use crate::{
-    journal::thinking_notes::types::{ThinkingNoteUpdateRequest, ThinkingNoteVisible},
-    UseCaseError,
-};
+use crate::journal::thinking_notes::types::{ThinkingNoteUpdateRequest, ThinkingNoteVisible};
+
+#[derive(Debug, Error)]
+pub enum UpdateThinkingNoteError {
+    #[error("{0}")]
+    NotFound(String),
+    #[error("{0}")]
+    ValidationError(String),
+    #[error("{0}")]
+    InternalServerError(String),
+}
+impl From<ThinkingNoteServiceError> for UpdateThinkingNoteError {
+    fn from(e: ThinkingNoteServiceError) -> Self {
+        match e {
+            ThinkingNoteServiceError::ThinkingNoteNotFound() => {
+                Self::NotFound("ThinkingNote not found.".to_string())
+            }
+            ThinkingNoteServiceError::InvalidTagId() => {
+                Self::ValidationError("Invalid tag_id requested".to_string())
+            }
+            _ => Self::InternalServerError(e.to_string()),
+        }
+    }
+}
 
 #[tracing::instrument(
     fields(
@@ -30,67 +50,20 @@ pub async fn update_thinking_note<'a>(
     user: user_entity::Model,
     params: ThinkingNoteUpdateRequest,
     thinking_note_id: Uuid,
-    thinking_note_adapter: ThinkingNoteAdapter<'a>,
-) -> Result<ThinkingNoteVisible, UseCaseError> {
-    let (thinking_note, linked_tags) = thinking_note_adapter
-        .clone()
-        .join_tags()
-        .filter_eq_id(thinking_note_id)
-        .filter_eq_user(&user)
-        .get_with_tags()
-        .await
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?
-        .ok_or(UseCaseError::NotFound(
-            "Thinking note with this id was not found".to_string(),
-        ))?;
-
-    let thinking_note = thinking_note_adapter
-        .clone()
-        .update(
-            UpdateThinkingNoteParams {
-                question: params.question,
-                thought: params.thought,
-                answer: params.answer,
-                resolved_at: params.resolved_at,
-            },
-            thinking_note,
-        )
-        .await
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?;
-
-    if let Err(e) = _update_tag_links(&thinking_note, linked_tags, params.tag_ids, thinking_note_adapter).await {
-        match &e {
-            DbErr::Custom(ce) => match CustomDbErr::from(ce) {
-                CustomDbErr::NotFound => {
-                    return Err(UseCaseError::NotFound(
-                        "One or more of the tag_ids do not exist.".to_string(),
-                    ))
-                }
-                _ => return Err(UseCaseError::InternalServerError(format!("{:?}", e))),
-            },
-            // FIXME: thinking_note creation should be canceled.
-            _ => return Err(UseCaseError::InternalServerError(format!("{:?}", e))),
-        }
-    }
-
-    Ok(ThinkingNoteVisible::from(thinking_note))
-}
-
-async fn _update_tag_links(
-    thinking_note: &thinking_note::Model,
-    linked_tags: Vec<tag::Model>,
-    tag_ids: Vec<Uuid>,
-    thinking_note_adapter: ThinkingNoteAdapter<'_>,
-) -> Result<(), DbErr> {
-    let linked_tag_ids = linked_tags.iter().map(|tag| tag.id).collect::<Vec<_>>();
-
-    let tag_ids_to_link = tag_ids.clone().into_iter().filter(|id| !linked_tag_ids.contains(id));
-    thinking_note_adapter.link_tags(&thinking_note, tag_ids_to_link).await?;
-
-    let tag_ids_to_unlink = linked_tag_ids.into_iter().filter(|id| !tag_ids.contains(id));
-    thinking_note_adapter
-        .unlink_tags(&thinking_note, tag_ids_to_unlink)
+    db: &Db,
+) -> Result<ThinkingNoteVisible, UpdateThinkingNoteError> {
+    let thinking_note_service = ThinkingNoteService::init(db);
+    let thinking_note = thinking_note_service
+        .update_with_tags(ThinkingNoteUpdateWithTagsParams {
+            question: params.question,
+            thought: params.thought,
+            answer: params.answer,
+            resolved_at: params.resolved_at,
+            tag_ids: params.tag_ids,
+            thinking_note_id,
+            user_id: user.id,
+        })
         .await?;
 
-    Ok(())
+    Ok(ThinkingNoteVisible::from(thinking_note))
 }
