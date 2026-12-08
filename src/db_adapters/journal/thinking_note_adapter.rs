@@ -81,14 +81,6 @@ impl ThinkingNoteQuery for ThinkingNoteAdapter<'_> {
 }
 
 #[derive(Debug, Clone)]
-pub struct CreateThinkingNoteParams {
-    pub question: Option<String>,
-    pub thought: Option<String>,
-    pub answer: Option<String>,
-    pub user_id: Uuid,
-}
-
-#[derive(Debug, Clone)]
 pub struct UpdateThinkingNoteParams {
     pub question: Option<String>,
     pub thought: Option<String>,
@@ -97,7 +89,6 @@ pub struct UpdateThinkingNoteParams {
 }
 
 pub trait ThinkingNoteMutation {
-    fn create(self, params: CreateThinkingNoteParams) -> impl Future<Output = Result<Model, DbErr>>;
     fn update(
         self,
         params: UpdateThinkingNoteParams,
@@ -117,22 +108,6 @@ pub trait ThinkingNoteMutation {
 }
 
 impl ThinkingNoteMutation for ThinkingNoteAdapter<'_> {
-    async fn create(self, params: CreateThinkingNoteParams) -> Result<Model, DbErr> {
-        let now = Utc::now();
-        ActiveModel {
-            id: Set(Uuid::now_v7()),
-            user_id: Set(params.user_id),
-            question: Set(params.question),
-            thought: Set(params.thought),
-            answer: Set(params.answer),
-            resolved_at: Set(None),
-            created_at: Set(now.into()),
-            updated_at: Set(now.into()),
-        }
-        .insert(self.db)
-        .await
-    }
-
     async fn update(self, params: UpdateThinkingNoteParams, thinking_note: Model) -> Result<Model, DbErr> {
         let mut thinking_note = thinking_note.into_active_model();
         thinking_note.question = Set(params.question);

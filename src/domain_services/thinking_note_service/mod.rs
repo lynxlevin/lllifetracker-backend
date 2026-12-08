@@ -2,14 +2,18 @@ use common::db::Db;
 use sea_orm::{DbConn, TransactionError};
 use thiserror::Error;
 
+mod thinking_note_mutation;
 mod thinking_note_query;
 
+pub use thinking_note_mutation::*;
 pub use thinking_note_query::*;
 
 #[derive(Debug, Error)]
 pub enum ThinkingNoteServiceError {
     #[error(transparent)]
     DbErr(#[from] sea_orm::DbErr),
+    #[error("Invalid tag id requested.")]
+    InvalidTagId(),
 }
 impl From<TransactionError<ThinkingNoteServiceError>> for ThinkingNoteServiceError {
     fn from(value: TransactionError<ThinkingNoteServiceError>) -> Self {
