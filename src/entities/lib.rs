@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 pub mod prelude;
 
 pub mod action;
@@ -14,3 +16,11 @@ pub mod tag;
 pub mod thinking_note;
 pub mod thinking_note_tags;
 pub mod user;
+
+#[derive(Serialize, Deserialize, PartialEq, Debug)]
+pub enum JournalKind {
+    Diary,
+    ReadingNote,
+    ThinkingNote,
+}
+

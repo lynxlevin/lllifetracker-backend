@@ -27,7 +27,16 @@ pub async fn list_tags<'a>(
         .order_by_created_at(Asc)
         .get_all_tags()
         .await
-        .map(|tags| tags.into_iter().map(|tag| TagVisible::from(tag)).collect::<Vec<_>>())
+        .map(|tags| {
+            tags.into_iter()
+                .map(|tag| TagVisible {
+                    id: tag.id,
+                    name: tag.name,
+                    r#type: tag.r#type,
+                    created_at: tag.created_at,
+                })
+                .collect::<Vec<_>>()
+        })
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?;
     tags.sort_by_key(|tag| tag.r#type);
     Ok(tags)
