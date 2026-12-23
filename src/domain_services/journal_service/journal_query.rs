@@ -11,15 +11,15 @@ use entities::{
     thinking_note, thinking_note_tags, JournalKind,
 };
 use sea_orm::{
-    prelude::Expr, ColumnTrait, Condition, ConnectionTrait, EntityTrait, JoinType::LeftJoin, QueryFilter,
-    QueryOrder, QuerySelect, QueryTrait, RelationTrait,
+    sea_query::IntoCondition, ColumnTrait, Condition, ConnectionTrait, EntityTrait, JoinType::LeftJoin,
+    QueryFilter, QueryOrder, QuerySelect, QueryTrait, RelationTrait,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::journal_service::{JournalService, JournalServiceError};
 
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
 pub struct TagVisible {
     pub id: uuid::Uuid,
     pub name: String,
@@ -91,59 +91,12 @@ pub trait JournalServiceQuery {
 // MYMEMO: フロントも整理が必要
 impl JournalServiceQuery for JournalService<'_> {
     async fn list(&self, user_id: Uuid) -> Result<Vec<JournalVisibleWithTags>, JournalServiceError> {
-        let tag_origins = fetch_tag_origins(user_id, self.db).await?;
-
-        // MYMEMO: 共通化したい
-        let diaries = diary::Entity::load()
-            .with(tag::Entity)
-            .filter(
-                diary::Column::Id.in_subquery(
-                    diary::Entity::find()
-                        .join_rev(LeftJoin, diaries_tags::Relation::Diary.def())
-                        .select_only()
-                        .column(diary::Column::Id)
-                        .filter(diary::Column::UserId.eq(user_id))
-                        .into_query(),
-                ),
-            )
-            .order_by_desc(diary::Column::Date)
-            .order_by_desc(diary::Column::Id)
-            .all(self.db)
-            .await?;
-        let reading_notes = reading_note::Entity::load()
-            .with(tag::Entity)
-            .filter(
-                reading_note::Column::Id.in_subquery(
-                    reading_note::Entity::find()
-                        .join_rev(LeftJoin, reading_notes_tags::Relation::ReadingNote.def())
-                        .select_only()
-                        .column(reading_note::Column::Id)
-                        .filter(reading_note::Column::UserId.eq(user_id))
-                        .into_query(),
-                ),
-            )
-            .order_by_desc(reading_note::Column::Date)
-            .order_by_desc(reading_note::Column::Id)
-            .all(self.db)
-            .await?;
-        let thinking_notes = thinking_note::Entity::load()
-            .with(tag::Entity)
-            .filter(
-                thinking_note::Column::Id.in_subquery(
-                    thinking_note::Entity::find()
-                        .join_rev(LeftJoin, thinking_note_tags::Relation::ThinkingNote.def())
-                        .select_only()
-                        .column(thinking_note::Column::Id)
-                        .filter(thinking_note::Column::UserId.eq(user_id))
-                        .into_query(),
-                ),
-            )
-            .order_by_desc(thinking_note::Column::ResolvedAt)
-            .order_by_desc(thinking_note::Column::UpdatedAt)
-            .all(self.db)
-            .await?;
+        let diaries = get_diaries(diary::Column::UserId.eq(user_id), self.db).await?;
+        let reading_notes = get_reading_notes(reading_note::Column::UserId.eq(user_id), self.db).await?;
+        let thinking_notes = get_thinking_notes(thinking_note::Column::UserId.eq(user_id), self.db).await?;
 
         // MYMEMO: searchと全く同じ。でも上記の共通化メソッドには盛り込みたくない
+        let tags_with_order = get_tags(user_id, self.db).await?;
         let mut diaries = diaries
             .into_iter()
             .map(|d| JournalVisibleWithTags {
@@ -151,7 +104,7 @@ impl JournalServiceQuery for JournalService<'_> {
                     id: d.id,
                     text: d.text,
                     date: d.date,
-                    tags: map_tags(d.tags.into_iter(), &tag_origins),
+                    tags: map_tags(d.tags.into_iter(), &tags_with_order),
                 }),
                 reading_note: None,
                 thinking_note: None,
@@ -171,7 +124,7 @@ impl JournalServiceQuery for JournalService<'_> {
                     date: r.date,
                     created_at: r.created_at,
                     updated_at: r.updated_at,
-                    tags: map_tags(r.tags.into_iter(), &tag_origins),
+                    tags: map_tags(r.tags.into_iter(), &tags_with_order),
                 }),
                 thinking_note: None,
                 kind: JournalKind::ReadingNote,
@@ -191,7 +144,7 @@ impl JournalServiceQuery for JournalService<'_> {
                     resolved_at: t.resolved_at,
                     created_at: t.created_at,
                     updated_at: t.updated_at,
-                    tags: map_tags(t.tags.into_iter(), &tag_origins),
+                    tags: map_tags(t.tags.into_iter(), &tags_with_order),
                 }),
                 kind: JournalKind::ThinkingNote,
                 sort_key: t.resolved_at.unwrap_or(t.updated_at).date_naive(),
@@ -245,108 +198,66 @@ impl JournalServiceQuery for JournalService<'_> {
         query: SearchJournalsQuery,
     ) -> Result<Vec<JournalVisibleWithTags>, JournalServiceError> {
         let SearchJournalsQuery { user_id, tag_ids, text_query } = query;
-        let tag_origins = fetch_tag_origins(user_id, self.db).await?;
+        let tag_ids = tag_ids.unwrap_or(vec![]);
+        let text_query = text_query.unwrap_or(vec![]);
 
-        let diaries = diary::Entity::load()
-            .with(tag::Entity)
-            .filter(
-                diary::Column::Id.in_subquery(
-                    diary::Entity::find()
-                        .join_rev(LeftJoin, diaries_tags::Relation::Diary.def())
-                        .select_only()
-                        .column(diary::Column::Id)
-                        .filter(diary::Column::UserId.eq(user_id))
-                        .filter(if text_query.as_ref().is_some_and(|texts| texts.len() > 0) {
-                            let mut text_cond = Condition::all();
-                            for text in text_query.as_ref().unwrap() {
-                                text_cond = text_cond.add(diary::Column::Text.contains(text));
-                            }
-                            text_cond
-                        } else {
-                            Condition::all()
-                        })
-                        .filter(if tag_ids.as_ref().is_some_and(|ids| ids.len() > 0) {
-                            diaries_tags::Column::TagId.is_in(tag_ids.clone().unwrap())
-                        } else {
-                            Expr::Constant(true.into())
-                        })
-                        .into_query(),
+        let diaries = get_diaries(
+            Condition::all()
+                .add(diary::Column::UserId.eq(user_id))
+                .add({
+                    let mut text_cond = Condition::all();
+                    for text in text_query.iter() {
+                        text_cond = text_cond.add(diary::Column::Text.contains(text));
+                    }
+                    text_cond
+                })
+                .add_option((tag_ids.len() > 0).then_some(diaries_tags::Column::TagId.is_in(tag_ids.clone()))),
+            self.db,
+        )
+        .await?;
+        let reading_notes = get_reading_notes(
+            Condition::all()
+                .add(reading_note::Column::UserId.eq(user_id))
+                .add({
+                    let mut text_cond = Condition::all();
+                    for text in text_query.iter() {
+                        text_cond = text_cond.add(
+                            Condition::any()
+                                .add(reading_note::Column::Title.contains(text))
+                                .add(reading_note::Column::Text.contains(text)),
+                        );
+                    }
+                    text_cond
+                })
+                .add_option(
+                    (tag_ids.len() > 0).then_some(reading_notes_tags::Column::TagId.is_in(tag_ids.clone())),
                 ),
-            )
-            .order_by_desc(diary::Column::Date)
-            .order_by_desc(diary::Column::Id)
-            .all(self.db)
-            .await?;
-        let reading_notes = reading_note::Entity::load()
-            .with(tag::Entity)
-            .filter(
-                reading_note::Column::Id.in_subquery(
-                    reading_note::Entity::find()
-                        .join_rev(LeftJoin, reading_notes_tags::Relation::ReadingNote.def())
-                        .select_only()
-                        .column(reading_note::Column::Id)
-                        .filter(reading_note::Column::UserId.eq(user_id))
-                        .filter(if text_query.as_ref().is_some_and(|texts| texts.len() > 0) {
-                            let mut text_cond = Condition::all();
-                            for text in text_query.as_ref().unwrap() {
-                                text_cond = text_cond.add(
-                                    Condition::any()
-                                        .add(reading_note::Column::Title.contains(text))
-                                        .add(reading_note::Column::Text.contains(text)),
-                                );
-                            }
-                            text_cond
-                        } else {
-                            Condition::all()
-                        })
-                        .filter(if tag_ids.as_ref().is_some_and(|ids| ids.len() > 0) {
-                            reading_notes_tags::Column::TagId.is_in(tag_ids.clone().unwrap())
-                        } else {
-                            Expr::Constant(true.into())
-                        })
-                        .into_query(),
+            self.db,
+        )
+        .await?;
+        let thinking_notes = get_thinking_notes(
+            Condition::all()
+                .add(thinking_note::Column::UserId.eq(user_id))
+                .add({
+                    let mut text_cond = Condition::all();
+                    for text in text_query.iter() {
+                        text_cond = text_cond.add(
+                            Condition::any()
+                                .add(thinking_note::Column::Question.contains(text))
+                                .add(thinking_note::Column::Thought.contains(text))
+                                .add(thinking_note::Column::Answer.contains(text)),
+                        );
+                    }
+                    text_cond
+                })
+                .add_option(
+                    (tag_ids.len() > 0).then_some(thinking_note_tags::Column::TagId.is_in(tag_ids.clone())),
                 ),
-            )
-            .order_by_desc(reading_note::Column::Date)
-            .order_by_desc(reading_note::Column::Id)
-            .all(self.db)
-            .await?;
-        let thinking_notes = thinking_note::Entity::load()
-            .with(tag::Entity)
-            .filter(
-                thinking_note::Column::Id.in_subquery(
-                    thinking_note::Entity::find()
-                        .join_rev(LeftJoin, thinking_note_tags::Relation::ThinkingNote.def())
-                        .select_only()
-                        .column(thinking_note::Column::Id)
-                        .filter(thinking_note::Column::UserId.eq(user_id))
-                        .filter(if text_query.as_ref().is_some_and(|texts| texts.len() > 0) {
-                            let mut text_cond = Condition::all();
-                            for text in text_query.as_ref().unwrap() {
-                                text_cond = text_cond.add(
-                                    Condition::any()
-                                        .add(thinking_note::Column::Question.contains(text))
-                                        .add(thinking_note::Column::Thought.contains(text))
-                                        .add(thinking_note::Column::Answer.contains(text)),
-                                );
-                            }
-                            text_cond
-                        } else {
-                            Condition::all()
-                        })
-                        .filter(if tag_ids.as_ref().is_some_and(|ids| ids.len() > 0) {
-                            thinking_note_tags::Column::TagId.is_in(tag_ids.clone().unwrap())
-                        } else {
-                            Expr::Constant(true.into())
-                        })
-                        .into_query(),
-                ),
-            )
-            .order_by_desc(thinking_note::Column::ResolvedAt)
-            .order_by_desc(thinking_note::Column::UpdatedAt)
-            .all(self.db)
-            .await?;
+            self.db,
+        )
+        .await?;
 
+        let tags_with_order = get_tags(user_id, self.db).await?;
         let mut diaries = diaries
             .into_iter()
             .map(|d| JournalVisibleWithTags {
@@ -354,7 +265,7 @@ impl JournalServiceQuery for JournalService<'_> {
                     id: d.id,
                     text: d.text,
                     date: d.date,
-                    tags: map_tags(d.tags.into_iter(), &tag_origins),
+                    tags: map_tags(d.tags.into_iter(), &tags_with_order),
                 }),
                 reading_note: None,
                 thinking_note: None,
@@ -374,7 +285,7 @@ impl JournalServiceQuery for JournalService<'_> {
                     date: r.date,
                     created_at: r.created_at,
                     updated_at: r.updated_at,
-                    tags: map_tags(r.tags.into_iter(), &tag_origins),
+                    tags: map_tags(r.tags.into_iter(), &tags_with_order),
                 }),
                 thinking_note: None,
                 kind: JournalKind::ReadingNote,
@@ -394,7 +305,7 @@ impl JournalServiceQuery for JournalService<'_> {
                     resolved_at: t.resolved_at,
                     created_at: t.created_at,
                     updated_at: t.updated_at,
-                    tags: map_tags(t.tags.into_iter(), &tag_origins),
+                    tags: map_tags(t.tags.into_iter(), &tags_with_order),
                 }),
                 kind: JournalKind::ThinkingNote,
                 sort_key: t.resolved_at.unwrap_or(t.updated_at).date_naive(),
@@ -444,6 +355,161 @@ impl JournalServiceQuery for JournalService<'_> {
     }
 }
 
+async fn get_diaries(
+    filter_condition: impl IntoCondition,
+    db: &impl ConnectionTrait,
+) -> Result<Vec<diary::ModelEx>, JournalServiceError> {
+    let diaries = diary::Entity::load()
+        .with(tag::Entity)
+        .filter(
+            diary::Column::Id.in_subquery(
+                diary::Entity::find()
+                    .join_rev(LeftJoin, diaries_tags::Relation::Diary.def())
+                    .select_only()
+                    .column(diary::Column::Id)
+                    .filter(filter_condition)
+                    .into_query(),
+            ),
+        )
+        .order_by_desc(diary::Column::Date)
+        .order_by_desc(diary::Column::Id)
+        .all(db)
+        .await?;
+
+    Ok(diaries)
+}
+async fn get_reading_notes(
+    filter_condition: impl IntoCondition,
+    db: &impl ConnectionTrait,
+) -> Result<Vec<reading_note::ModelEx>, JournalServiceError> {
+    let reading_notes = reading_note::Entity::load()
+        .with(tag::Entity)
+        .filter(
+            reading_note::Column::Id.in_subquery(
+                reading_note::Entity::find()
+                    .join_rev(LeftJoin, reading_notes_tags::Relation::ReadingNote.def())
+                    .select_only()
+                    .column(reading_note::Column::Id)
+                    .filter(filter_condition)
+                    .into_query(),
+            ),
+        )
+        .order_by_desc(reading_note::Column::Date)
+        .order_by_desc(reading_note::Column::Id)
+        .all(db)
+        .await?;
+
+    Ok(reading_notes)
+}
+async fn get_thinking_notes(
+    filter_condition: impl IntoCondition,
+    db: &impl ConnectionTrait,
+) -> Result<Vec<thinking_note::ModelEx>, JournalServiceError> {
+    let thinking_notes = thinking_note::Entity::load()
+        .with(tag::Entity)
+        .filter(
+            thinking_note::Column::Id.in_subquery(
+                thinking_note::Entity::find()
+                    .join_rev(LeftJoin, thinking_note_tags::Relation::ThinkingNote.def())
+                    .select_only()
+                    .column(thinking_note::Column::Id)
+                    .filter(filter_condition)
+                    .into_query(),
+            ),
+        )
+        .order_by_desc(thinking_note::Column::ResolvedAt)
+        .order_by_desc(thinking_note::Column::UpdatedAt)
+        .all(db)
+        .await?;
+
+    Ok(thinking_notes)
+}
+
+struct TagWithOrder {
+    tag: TagVisible,
+    order: usize,
+}
+
+async fn get_tags(
+    user_id: Uuid,
+    db: &impl ConnectionTrait,
+) -> Result<HashMap<Uuid, TagWithOrder>, JournalServiceError> {
+    let mut tags = tag::Entity::load()
+        .with(ambition::Entity)
+        .with(direction::Entity)
+        .with(action::Entity)
+        .filter(tag::Column::UserId.eq(user_id))
+        .all(db)
+        .await?;
+
+    // TODO: sea_ormの#3213がリリースされたら、クエリでorderできる
+    tags.sort_by_key(|tag| match tag.r#type {
+        TagType::Ambition => tag
+            .ambition
+            .clone()
+            .into_option()
+            .and_then(|ambition| Some(ambition.created_at))
+            .unwrap_or(tag.created_at),
+        TagType::Direction => tag
+            .direction
+            .clone()
+            .into_option()
+            .and_then(|direction| Some(direction.created_at))
+            .unwrap_or(tag.created_at),
+        TagType::Action => tag
+            .action_item
+            .clone()
+            .into_option()
+            .and_then(|action| Some(action.created_at))
+            .unwrap_or(tag.created_at),
+        TagType::Plain => tag.created_at,
+    });
+    tags.sort_by_key(|tag| tag.r#type);
+
+    Ok(tags
+        .into_iter()
+        .enumerate()
+        .fold(HashMap::new(), |mut acc, (order, tag)| {
+            acc.entry(tag.id).or_insert(TagWithOrder {
+                tag: TagVisible {
+                    id: tag.id,
+                    name: match tag.r#type {
+                        TagType::Ambition => tag
+                            .ambition
+                            .into_option()
+                            .and_then(|ambition| Some(ambition.name))
+                            .unwrap_or(String::default()),
+                        TagType::Direction => tag
+                            .direction
+                            .into_option()
+                            .and_then(|direction| Some(direction.name))
+                            .unwrap_or(String::default()),
+                        TagType::Action => tag
+                            .action_item
+                            .into_option()
+                            .and_then(|action| Some(action.name))
+                            .unwrap_or(String::default()),
+                        TagType::Plain => tag.name.unwrap_or(String::default()),
+                    },
+                    r#type: tag.r#type,
+                    created_at: tag.created_at,
+                },
+                order,
+            });
+            acc
+        }))
+}
+
+fn map_tags(tags: IntoIter<tag::ModelEx>, tags_with_order: &HashMap<Uuid, TagWithOrder>) -> Vec<TagVisible> {
+    let mut tags = tags
+        .map(|t| tags_with_order.get(&t.id))
+        .filter(|t| t.is_some())
+        .map(|t| t.unwrap())
+        .collect::<Vec<_>>();
+    tags.sort_by_key(|t| t.order);
+    tags.iter().map(|t| t.tag.clone()).collect()
+}
+
 fn get_newer<'a>(
     a: &'a mut VecDeque<JournalVisibleWithTags>,
     b: &'a mut VecDeque<JournalVisibleWithTags>,
@@ -454,125 +520,3 @@ fn get_newer<'a>(
         b
     }
 }
-
-struct TagOrigins {
-    ambitions: HashMap<Uuid, ambition::Model>,
-    directions: HashMap<Uuid, direction::Model>,
-    actions: HashMap<Uuid, action::Model>,
-}
-
-async fn fetch_tag_origins(user_id: Uuid, db: &impl ConnectionTrait) -> Result<TagOrigins, JournalServiceError> {
-    let ambitions = ambition::Entity::find()
-        .filter(ambition::Column::UserId.eq(user_id))
-        .all(db)
-        .await?
-        .into_iter()
-        .fold(HashMap::new(), |mut acc, ambition| {
-            acc.entry(ambition.id).or_insert(ambition);
-            acc
-        });
-    let directions = direction::Entity::find()
-        .filter(direction::Column::UserId.eq(user_id))
-        .all(db)
-        .await?
-        .into_iter()
-        .fold(HashMap::new(), |mut acc, direction| {
-            acc.entry(direction.id).or_insert(direction);
-            acc
-        });
-    let actions = action::Entity::find()
-        .filter(action::Column::UserId.eq(user_id))
-        .all(db)
-        .await?
-        .into_iter()
-        .fold(HashMap::new(), |mut acc, action| {
-            acc.entry(action.id).or_insert(action);
-            acc
-        });
-    Ok(TagOrigins { ambitions, directions, actions })
-}
-
-fn map_tags(tags: IntoIter<tag::ModelEx>, tag_origins: &TagOrigins) -> Vec<TagVisible> {
-    let mut tags = tags
-        .map(|t| {
-            let (name, sort_key) = match t.r#type {
-                TagType::Ambition => {
-                    let ambition = tag_origins.ambitions.get(&t.ambition_id.unwrap());
-                    match ambition {
-                        Some(a) => (a.name.clone(), a.created_at),
-                        None => (String::default(), t.created_at),
-                    }
-                }
-                TagType::Direction => {
-                    let direction = tag_origins.directions.get(&t.direction_id.unwrap());
-                    match direction {
-                        Some(d) => (d.name.clone(), d.created_at),
-                        None => (String::default(), t.created_at),
-                    }
-                }
-                TagType::Action => {
-                    let action = tag_origins.actions.get(&t.action_id.unwrap());
-                    match action {
-                        Some(a) => (a.name.clone(), a.created_at),
-                        None => (String::default(), t.created_at),
-                    }
-                }
-                TagType::Plain => (t.name.unwrap_or(String::default()), t.created_at),
-            };
-            (
-                TagVisible { id: t.id, name, r#type: t.r#type, created_at: t.created_at },
-                sort_key,
-            )
-        })
-        .collect::<Vec<_>>();
-    // MYMEMO: typeでのsortも必要。 orderなしでtagsを取ってきて、それでsortする方が早いかも
-    tags.sort_by_key(|t| t.1);
-    tags.into_iter().map(|t| t.0).collect()
-}
-
-// ↑ sea_ormの#3213がリリースされたら、fetch_tag_originsを以下に変えてmap_tagsを調整するとクエリを減らせる
-// let tags_with_order = tag::Entity::load()
-//     .with(ambition::Entity)
-//     .with(direction::Entity)
-//     .with(action::Entity)
-//     .join(LeftJoin, tag::Relation::Ambition.def())
-//     .join(LeftJoin, tag::Relation::Direction.def())
-//     .join(LeftJoin, tag::Relation::Action.def())
-//     .filter(tag::Column::UserId.eq(user_id))
-//     .order_by_with_nulls(ambition::Column::CreatedAt, Asc, Last)
-//     .order_by_with_nulls(direction::Column::CreatedAt, Asc, Last)
-//     .order_by_with_nulls(action::Column::CreatedAt, Asc, Last)
-//     .order_by_with_nulls(tag::Column::CreatedAt, Asc, Last)
-//     .all(self.db)
-//     .await?
-//     .into_iter()
-//     .enumerate()
-//     .fold(HashMap::new(), |mut acc, (order, tag)| {
-//         acc.entry(tag.id).or_insert(TagWithOrder {
-//             tag: TagVisible {
-//                 id: tag.id,
-//                 name: match tag.r#type {
-//                     TagType::Ambition => tag
-//                         .ambition
-//                         .into_option()
-//                         .and_then(|ambition| Some(ambition.name))
-//                         .unwrap_or(String::default()),
-//                     TagType::Direction => tag
-//                         .direction
-//                         .into_option()
-//                         .and_then(|direction| Some(direction.name))
-//                         .unwrap_or(String::default()),
-//                     TagType::Action => tag
-//                         .action_item
-//                         .into_option()
-//                         .and_then(|action| Some(action.name))
-//                         .unwrap_or(String::default()),
-//                     TagType::Plain => tag.name.unwrap_or(String::default()),
-//                 },
-//                 r#type: tag.r#type,
-//                 created_at: tag.created_at,
-//             },
-//             order,
-//         });
-//         acc
-//     });
