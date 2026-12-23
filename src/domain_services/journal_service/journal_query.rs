@@ -205,7 +205,6 @@ impl JournalServiceQuery for JournalService<'_> {
             .front()
             .is_some_and(|t| t.thinking_note.as_ref().unwrap().resolved_at.is_none());
 
-        // MYMEMO: どうにか共通化したい
         for _ in 0..count {
             if first_thinking_note_is_unresolved {
                 res.push(thinking_notes.pop_front().unwrap().into());
@@ -405,7 +404,19 @@ impl JournalServiceQuery for JournalService<'_> {
         let mut res = vec![];
         let count = diaries.len() + reading_notes.len() + thinking_notes.len();
 
+        let mut first_thinking_note_is_unresolved = thinking_notes
+            .front()
+            .is_some_and(|t| t.thinking_note.as_ref().unwrap().resolved_at.is_none());
+
         for _ in 0..count {
+            if first_thinking_note_is_unresolved {
+                res.push(thinking_notes.pop_front().unwrap().into());
+                first_thinking_note_is_unresolved = thinking_notes
+                    .front()
+                    .is_some_and(|t| t.thinking_note.as_ref().unwrap().resolved_at.is_none());
+                continue;
+            }
+
             let diary_remains = diaries.len() > 0;
             let reading_note_remains = reading_notes.len() > 0;
             let thinking_note_remains = thinking_notes.len() > 0;
@@ -514,6 +525,7 @@ fn map_tags(tags: IntoIter<tag::ModelEx>, tag_origins: &TagOrigins) -> Vec<TagVi
             )
         })
         .collect::<Vec<_>>();
+    // MYMEMO: typeでのsortも必要。 orderなしでtagsを取ってきて、それでsortする方が早いかも
     tags.sort_by_key(|t| t.1);
     tags.into_iter().map(|t| t.0).collect()
 }

@@ -3,6 +3,7 @@ use actix_web::{
     test::{self, TestRequest},
     HttpMessage,
 };
+use chrono::Utc;
 use sea_orm::{ActiveModelTrait, DbErr};
 
 use crate::utils::{init_app, Connections};
@@ -110,11 +111,20 @@ async fn tags_should_be_or_condition() -> Result<(), DbErr> {
     let no_hit_reading_note = factory::reading_note(user.id).insert(&db.db).await?;
     factory::link_reading_note_tag(&db, no_hit_reading_note.id, tags.get("_no_hit_tag").unwrap().id).await?;
 
-    let hit_thinking_note_0 = factory::thinking_note(user.id).insert(&db.db).await?;
+    let hit_thinking_note_0 = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
+        .insert(&db.db)
+        .await?;
     factory::link_thinking_note_tag(&db, hit_thinking_note_0.id, tag_0.id).await?;
-    let hit_thinking_note_1 = factory::thinking_note(user.id).insert(&db.db).await?;
+    let hit_thinking_note_1 = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
+        .insert(&db.db)
+        .await?;
     factory::link_thinking_note_tag(&db, hit_thinking_note_1.id, tag_1.id).await?;
-    let no_hit_thinking_note = factory::thinking_note(user.id).insert(&db.db).await?;
+    let no_hit_thinking_note = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
+        .insert(&db.db)
+        .await?;
     factory::link_thinking_note_tag(&db, no_hit_thinking_note.id, tags.get("_no_hit_tag").unwrap().id).await?;
 
     let req = get_client()
@@ -195,15 +205,20 @@ async fn text_and_tag_combination_should_be_and_condition() -> Result<(), DbErr>
     factory::link_reading_note_tag(&db, no_hit_tag_only_reading_note.id, tag.id).await?;
 
     let hit_thinking_note = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
         .question(Some(search_text.to_string()))
         .insert(&db.db)
         .await?;
     factory::link_thinking_note_tag(&db, hit_thinking_note.id, tag.id).await?;
     let _no_hit_text_only_thinking_note = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
         .question(Some(search_text.to_string()))
         .insert(&db.db)
         .await?;
-    let no_hit_tag_only_thinking_note = factory::thinking_note(user.id).insert(&db.db).await?;
+    let no_hit_tag_only_thinking_note = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
+        .insert(&db.db)
+        .await?;
     factory::link_thinking_note_tag(&db, no_hit_tag_only_thinking_note.id, tag.id).await?;
 
     let req = get_client()
@@ -261,7 +276,10 @@ async fn all_linked_tags_other_than_queried_should_be_returned() -> Result<(), D
     factory::link_reading_note_tag(&db, reading_note.id, tag_0.id).await?;
     factory::link_reading_note_tag(&db, reading_note.id, tag_1.id).await?;
 
-    let thinking_note = factory::thinking_note(user.id).insert(&db.db).await?;
+    let thinking_note = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
+        .insert(&db.db)
+        .await?;
     factory::link_thinking_note_tag(&db, thinking_note.id, tag_0.id).await?;
     factory::link_thinking_note_tag(&db, thinking_note.id, tag_1.id).await?;
 
