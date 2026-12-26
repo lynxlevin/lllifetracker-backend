@@ -4,7 +4,7 @@ use domain_services::action_track_service::{
 use thiserror::Error;
 use uuid::Uuid;
 
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[derive(Debug, Error)]
 pub enum DeleteActionTrackError {
@@ -30,7 +30,7 @@ impl From<ActionTrackServiceError> for DeleteActionTrackError {
     skip_all
 )]
 pub async fn delete_action_track<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     action_track_id: Uuid,
     action_track_service: ActionTrackService<'a>,
 ) -> Result<(), DeleteActionTrackError> {

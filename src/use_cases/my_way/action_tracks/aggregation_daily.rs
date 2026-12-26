@@ -4,10 +4,10 @@ use crate::my_way::action_tracks::types::{
     ActionTrackAggregateByDateResponseItem, ActionTrackAggregationDailyQuery,
 };
 use chrono::{DateTime, Duration, FixedOffset};
+use db_adapters::user_adapter::{Model as UserModel, TimezoneEnum};
 use domain_services::action_track_service::{
     ActionTrackAggregateByDateParams, ActionTrackService, ActionTrackServiceError, ActionTrackServiceQuery,
 };
-use entities::user::{self as user_entity, TimezoneEnum};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -31,7 +31,7 @@ impl From<ActionTrackServiceError> for AggregateDailyActionTracksError {
     skip_all
 )]
 pub async fn aggregate_daily_action_tracks<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ActionTrackAggregationDailyQuery,
     action_track_service: ActionTrackService<'a>,
 ) -> Result<HashMap<String, Vec<ActionTrackAggregateByDateResponseItem>>, AggregateDailyActionTracksError> {

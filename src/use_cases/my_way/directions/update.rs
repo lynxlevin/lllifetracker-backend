@@ -4,7 +4,7 @@ use db_adapters::{
     },
     direction_category_adapter::{DirectionCategoryAdapter, DirectionCategoryFilter, DirectionCategoryQuery},
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use uuid::Uuid;
 
 use crate::{
@@ -23,7 +23,7 @@ use crate::{
     skip_all
 )]
 pub async fn update_direction<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: DirectionUpdateRequest,
     direction_id: Uuid,
     direction_adapter: DirectionAdapter<'a>,

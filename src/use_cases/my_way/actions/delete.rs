@@ -4,7 +4,7 @@ use domain_services::action_service::{
 use thiserror::Error;
 use uuid::Uuid;
 
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[derive(Debug, Error)]
 pub enum DeleteActionError {
@@ -30,7 +30,7 @@ impl From<ActionServiceError> for DeleteActionError {
     skip_all
 )]
 pub async fn delete_action<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     action_id: Uuid,
     action_service: ActionService<'a>,
 ) -> Result<(), DeleteActionError> {

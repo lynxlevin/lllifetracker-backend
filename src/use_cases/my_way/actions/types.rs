@@ -1,8 +1,7 @@
 use chrono::{DateTime, FixedOffset};
+use domain_services::action_service::ActionTrackType;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-
-use entities::action::ActionTrackType;
 
 use crate::my_way::action_goals::types::ActionGoalVisible;
 

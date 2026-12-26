@@ -1,6 +1,6 @@
 use crate::{my_way::ambitions::types::AmbitionBulkUpdateOrderingRequest, UseCaseError};
 use db_adapters::ambition_adapter::{AmbitionAdapter, AmbitionFilter, AmbitionMutation, AmbitionQuery};
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 /// Fuzzy Ordering Design Decision
 /// Ordering doesn’t need to be correctly serialized in the backend
@@ -22,7 +22,7 @@ use entities::user as user_entity;
     skip_all
 )]
 pub async fn bulk_update_ambition_ordering<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: AmbitionBulkUpdateOrderingRequest,
     ambition_adapter: AmbitionAdapter<'a>,
 ) -> Result<(), UseCaseError> {

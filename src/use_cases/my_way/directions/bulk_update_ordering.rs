@@ -1,5 +1,5 @@
 use db_adapters::direction_adapter::{DirectionAdapter, DirectionFilter, DirectionMutation, DirectionQuery};
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 use crate::{my_way::directions::types::DirectionBulkUpdateOrderingRequest, UseCaseError};
 
@@ -23,7 +23,7 @@ use crate::{my_way::directions::types::DirectionBulkUpdateOrderingRequest, UseCa
     skip_all
 )]
 pub async fn bulk_update_direction_ordering<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: DirectionBulkUpdateOrderingRequest,
     direction_adapter: DirectionAdapter<'a>,
 ) -> Result<(), UseCaseError> {

@@ -2,7 +2,7 @@ use crate::my_way::actions::types::ActionBulkUpdateOrderRequest;
 use domain_services::action_service::{
     ActionBulkUpdateOrderingParams, ActionService, ActionServiceError, ActionServiceMutation,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -38,7 +38,7 @@ impl From<ActionServiceError> for BulkUpdateOrderingActionError {
     skip_all
 )]
 pub async fn bulk_update_action_ordering<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ActionBulkUpdateOrderRequest,
     action_service: ActionService<'a>,
 ) -> Result<(), BulkUpdateOrderingActionError> {

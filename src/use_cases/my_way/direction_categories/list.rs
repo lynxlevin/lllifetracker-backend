@@ -4,7 +4,7 @@ use db_adapters::{
     },
     Order::Asc,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 use crate::{my_way::direction_categories::types::DirectionCategoryVisible, UseCaseError};
 
@@ -15,7 +15,7 @@ use crate::{my_way::direction_categories::types::DirectionCategoryVisible, UseCa
     skip_all
 )]
 pub async fn list_direction_categories<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     category_adapter: DirectionCategoryAdapter<'a>,
 ) -> Result<Vec<DirectionCategoryVisible>, UseCaseError> {
     match category_adapter

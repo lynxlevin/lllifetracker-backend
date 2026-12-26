@@ -4,10 +4,11 @@ use std::{
 };
 
 use chrono::{DateTime, FixedOffset, NaiveDate};
+pub use entities::JournalKind;
 use entities::{
     action, ambition, diaries_tags, diary, direction, reading_note, reading_notes_tags,
     tag::{self, TagType},
-    thinking_note, thinking_note_tags, JournalKind,
+    thinking_note, thinking_note_tags,
 };
 use sea_orm::{
     compound::HasMany, sea_query::IntoCondition, ColumnTrait, Condition, ConnectionTrait, EntityTrait,

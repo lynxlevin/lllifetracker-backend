@@ -3,7 +3,7 @@ use uuid::Uuid;
 use db_adapters::direction_category_adapter::{
     DirectionCategoryAdapter, DirectionCategoryFilter, DirectionCategoryMutation, DirectionCategoryQuery,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 use crate::UseCaseError;
 
@@ -15,7 +15,7 @@ use crate::UseCaseError;
     skip_all
 )]
 pub async fn delete_direction_category<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     category_id: Uuid,
     category_adapter: DirectionCategoryAdapter<'a>,
 ) -> Result<(), UseCaseError> {

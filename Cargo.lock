@@ -3751,7 +3751,6 @@ dependencies = [
  "chrono",
  "db_adapters",
  "domain_services",
- "entities",
  "futures",
  "sea-orm",
  "serde",

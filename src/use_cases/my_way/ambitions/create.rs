@@ -1,5 +1,5 @@
 use db_adapters::ambition_adapter::{AmbitionAdapter, AmbitionMutation, CreateAmbitionParams};
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 use crate::{
     my_way::ambitions::types::{AmbitionCreateRequest, AmbitionVisible},
@@ -15,7 +15,7 @@ use crate::{
     skip_all
 )]
 pub async fn create_ambition<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: AmbitionCreateRequest,
     ambition_adapter: AmbitionAdapter<'a>,
 ) -> Result<AmbitionVisible, UseCaseError> {

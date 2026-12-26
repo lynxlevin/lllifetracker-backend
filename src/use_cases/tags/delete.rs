@@ -1,5 +1,7 @@
-use db_adapters::tag_adapter::{TagAdapter, TagFilter, TagMutation, TagQuery};
-use entities::{tag, user as user_entity};
+use db_adapters::{
+    tag_adapter::{TagAdapter, TagFilter, TagMutation, TagQuery, TagType},
+    user_adapter::Model as UserModel,
+};
 use uuid::Uuid;
 
 use crate::UseCaseError;
@@ -12,7 +14,7 @@ use crate::UseCaseError;
     skip_all
 )]
 pub async fn delete_plain_tag<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     tag_id: Uuid,
     tag_adapter: TagAdapter<'a>,
 ) -> Result<(), UseCaseError> {
@@ -27,7 +29,7 @@ pub async fn delete_plain_tag<'a>(
         None => return Ok(()),
     };
 
-    if !_is_plain_tag(&tag) {
+    if tag.r#type != TagType::Plain {
         return Err(UseCaseError::BadRequest(
             "Tag to delete must be a plain tag.".to_string(),
         ));
@@ -37,11 +39,4 @@ pub async fn delete_plain_tag<'a>(
         .await
         .map(|_| ())
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
-}
-
-fn _is_plain_tag(tag: &tag::Model) -> bool {
-    return tag.name.is_some()
-        && tag.ambition_id.is_none()
-        && tag.direction_id.is_none()
-        && tag.action_id.is_none();
 }

@@ -3,7 +3,7 @@ use domain_services::{
     Db,
 };
 
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 
 use crate::journal::types::JournalVisible;
@@ -20,10 +20,7 @@ pub enum ListJournalError {
     ),
     skip_all
 )]
-pub async fn list_journals<'a>(
-    user: user_entity::Model,
-    db: &Db,
-) -> Result<Vec<JournalVisible>, ListJournalError> {
+pub async fn list_journals<'a>(user: UserModel, db: &Db) -> Result<Vec<JournalVisible>, ListJournalError> {
     let journal_service = JournalService::init(db);
     let journals = journal_service
         .list(user.id)

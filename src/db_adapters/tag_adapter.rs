@@ -9,9 +9,10 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+pub use entities::tag::TagType;
 use entities::{
     action, ambition, direction,
-    tag::{ActiveModel, Column, Entity, Model, Relation, TagType},
+    tag::{ActiveModel, Column, Entity, Model, Relation},
     user,
 };
 

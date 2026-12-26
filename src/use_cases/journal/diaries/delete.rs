@@ -2,7 +2,7 @@ use domain_services::{
     diary_service::{DiaryService, DiaryServiceError, DiaryServiceMutation},
     Db,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -26,7 +26,7 @@ impl From<DiaryServiceError> for DeleteDiaryError {
     ),
     skip_all
 )]
-pub async fn delete_diary<'a>(user: user_entity::Model, diary_id: Uuid, db: &Db) -> Result<(), DeleteDiaryError> {
+pub async fn delete_diary<'a>(user: UserModel, diary_id: Uuid, db: &Db) -> Result<(), DeleteDiaryError> {
     let diary_service = DiaryService::init(db);
     diary_service.delete(diary_id, user.id).await?;
     Ok(())

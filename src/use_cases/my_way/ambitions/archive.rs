@@ -2,7 +2,7 @@ use uuid::Uuid;
 
 use crate::{my_way::ambitions::types::AmbitionVisible, UseCaseError};
 use db_adapters::ambition_adapter::{AmbitionAdapter, AmbitionFilter, AmbitionMutation, AmbitionQuery};
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[tracing::instrument(
     fields(
@@ -12,7 +12,7 @@ use entities::user as user_entity;
     skip_all
 )]
 pub async fn archive_ambition<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     ambition_id: Uuid,
     ambition_adapter: AmbitionAdapter<'a>,
 ) -> Result<AmbitionVisible, UseCaseError> {

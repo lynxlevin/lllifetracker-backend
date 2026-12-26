@@ -1,5 +1,5 @@
 use db_adapters::direction_adapter::{DirectionAdapter, DirectionFilter, DirectionMutation, DirectionQuery};
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use uuid::Uuid;
 
 use crate::{my_way::directions::types::DirectionVisible, UseCaseError};
@@ -12,7 +12,7 @@ use crate::{my_way::directions::types::DirectionVisible, UseCaseError};
     skip_all
 )]
 pub async fn unarchive_direction<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     direction_id: Uuid,
     direction_adapter: DirectionAdapter<'a>,
 ) -> Result<DirectionVisible, UseCaseError> {

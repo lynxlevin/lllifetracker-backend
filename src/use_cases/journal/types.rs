@@ -1,7 +1,6 @@
 pub use domain_services::journal_service::{
-    DiaryVisibleWithTags, ReadingNoteVisibleWithTags, ThinkingNoteVisibleWithTags,
+    DiaryVisibleWithTags, JournalKind, ReadingNoteVisibleWithTags, ThinkingNoteVisibleWithTags,
 };
-use entities::JournalKind;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, PartialEq, Debug)]

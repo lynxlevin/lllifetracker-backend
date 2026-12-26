@@ -3,7 +3,7 @@ use db_adapters::{
     ambition_adapter::{AmbitionAdapter, AmbitionFilter, AmbitionOrder, AmbitionQuery},
     Order::Asc,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[tracing::instrument(
     fields(
@@ -12,7 +12,7 @@ use entities::user as user_entity;
     skip_all
 )]
 pub async fn list_ambitions<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     ambition_adapter: AmbitionAdapter<'a>,
 ) -> Result<Vec<AmbitionVisible>, UseCaseError> {
     match ambition_adapter

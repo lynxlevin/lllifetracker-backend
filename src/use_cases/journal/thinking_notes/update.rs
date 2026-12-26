@@ -5,7 +5,7 @@ use domain_services::{
     },
     Db,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -47,7 +47,7 @@ impl From<ThinkingNoteServiceError> for UpdateThinkingNoteError {
     skip_all
 )]
 pub async fn update_thinking_note<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ThinkingNoteUpdateRequest,
     thinking_note_id: Uuid,
     db: &Db,

@@ -2,7 +2,7 @@ use domain_services::{
     diary_service::{DiaryService, DiaryServiceError, DiaryServiceMutation, DiaryUpdateWithTagsParams},
     Db,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -35,7 +35,7 @@ impl From<DiaryServiceError> for UpdateDiaryError {
     skip_all
 )]
 pub async fn update_diary<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: DiaryUpdateRequest,
     diary_id: Uuid,
     db: &Db,

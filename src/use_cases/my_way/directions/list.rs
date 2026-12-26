@@ -2,7 +2,7 @@ use db_adapters::{
     direction_adapter::{DirectionAdapter, DirectionFilter, DirectionJoin, DirectionOrder, DirectionQuery},
     Order::Asc,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 use crate::{my_way::directions::types::DirectionVisible, UseCaseError};
 
@@ -13,7 +13,7 @@ use crate::{my_way::directions::types::DirectionVisible, UseCaseError};
     skip_all
 )]
 pub async fn list_directions<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     direction_adapter: DirectionAdapter<'a>,
 ) -> Result<Vec<DirectionVisible>, UseCaseError> {
     match direction_adapter

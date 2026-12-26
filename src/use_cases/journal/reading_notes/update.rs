@@ -1,10 +1,10 @@
+use db_adapters::user_adapter::Model as UserModel;
 use domain_services::{
     reading_note_service::{
         ReadingNoteService, ReadingNoteServiceError, ReadingNoteServiceMutation, ReadingNoteUpdateWithTagsParams,
     },
     Db,
 };
-use entities::user as user_entity;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -43,7 +43,7 @@ impl From<ReadingNoteServiceError> for UpdateReadingNoteError {
     skip_all
 )]
 pub async fn update_reading_note<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ReadingNoteUpdateRequest,
     reading_note_id: Uuid,
     db: &Db,

@@ -5,7 +5,7 @@ use domain_services::{
     },
     Db,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 
 use crate::journal::thinking_notes::types::{ThinkingNoteCreateRequest, ThinkingNoteVisible};
@@ -39,7 +39,7 @@ impl From<ThinkingNoteServiceError> for CreateThinkingNoteError {
     skip_all
 )]
 pub async fn create_thinking_note<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ThinkingNoteCreateRequest,
     db: &Db,
 ) -> Result<ThinkingNoteVisible, CreateThinkingNoteError> {

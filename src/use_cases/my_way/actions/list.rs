@@ -1,6 +1,6 @@
 use crate::my_way::{action_goals::types::ActionGoalVisible, actions::types::ActionVisibleWithGoal};
 use domain_services::action_service::{ActionService, ActionServiceError, ActionServiceQuery};
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -23,7 +23,7 @@ impl From<ActionServiceError> for ListActionError {
     skip_all
 )]
 pub async fn list_actions<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     action_service: ActionService<'a>,
 ) -> Result<Vec<ActionVisibleWithGoal>, ListActionError> {
     let actions = action_service.list(user.id).await?;

@@ -4,7 +4,7 @@ use domain_services::action_track_service::{
 use thiserror::Error;
 
 use crate::my_way::action_tracks::types::{ActionTrackCreateRequest, ActionTrackVisible};
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[derive(Debug, Error)]
 pub enum CreateActionTracksError {
@@ -34,7 +34,7 @@ impl From<ActionTrackServiceError> for CreateActionTracksError {
     skip_all
 )]
 pub async fn create_action_track<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     req: ActionTrackCreateRequest,
     action_track_service: ActionTrackService<'a>,
 ) -> Result<ActionTrackVisible, CreateActionTracksError> {
