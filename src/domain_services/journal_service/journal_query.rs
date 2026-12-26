@@ -80,7 +80,6 @@ pub trait JournalServiceQuery {
     ) -> impl Future<Output = Result<Vec<JournalVisible>, JournalServiceError>>;
 }
 
-// MYMEMO: フロントも整理が必要
 impl JournalServiceQuery for JournalService<'_> {
     async fn list(&self, user_id: Uuid) -> Result<Vec<JournalVisible>, JournalServiceError> {
         let diaries = get_diaries(diary::Column::UserId.eq(user_id), self.db).await?;
