@@ -1,7 +1,6 @@
 use std::{
     collections::{HashMap, VecDeque},
     future::Future,
-    vec::IntoIter,
 };
 
 use chrono::{DateTime, FixedOffset, NaiveDate};
@@ -11,8 +10,8 @@ use entities::{
     thinking_note, thinking_note_tags, JournalKind,
 };
 use sea_orm::{
-    sea_query::IntoCondition, ColumnTrait, Condition, ConnectionTrait, EntityTrait, JoinType::LeftJoin,
-    QueryFilter, QueryOrder, QuerySelect, QueryTrait, RelationTrait,
+    compound::HasMany, sea_query::IntoCondition, ColumnTrait, Condition, ConnectionTrait, EntityTrait,
+    JoinType::LeftJoin, QueryFilter, QueryOrder, QuerySelect, QueryTrait, RelationTrait,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -62,6 +61,7 @@ pub struct ThinkingNoteVisibleWithTags {
     pub tags: Vec<TagVisible>,
 }
 
+// MYMEMO: 単なるJournalVisibleに改名したいかも
 #[derive(Serialize, Deserialize, PartialEq, Debug)]
 pub struct JournalVisibleWithTags {
     pub diary: Option<DiaryVisibleWithTags>,
@@ -97,14 +97,14 @@ impl JournalServiceQuery for JournalService<'_> {
 
         // MYMEMO: searchと全く同じ。でも上記の共通化メソッドには盛り込みたくない
         let tags_with_order = get_tags(user_id, self.db).await?;
-        let mut diaries = diaries
+        let diaries = diaries
             .into_iter()
             .map(|d| JournalVisibleWithTags {
                 diary: Some(DiaryVisibleWithTags {
                     id: d.id,
                     text: d.text,
                     date: d.date,
-                    tags: map_tags(d.tags.into_iter(), &tags_with_order),
+                    tags: sort_map_into_tags_visible(&d.tags, &tags_with_order),
                 }),
                 reading_note: None,
                 thinking_note: None,
@@ -112,7 +112,7 @@ impl JournalServiceQuery for JournalService<'_> {
                 sort_key: d.date,
             })
             .collect::<VecDeque<_>>();
-        let mut reading_notes = reading_notes
+        let reading_notes = reading_notes
             .into_iter()
             .map(|r| JournalVisibleWithTags {
                 diary: None,
@@ -124,14 +124,14 @@ impl JournalServiceQuery for JournalService<'_> {
                     date: r.date,
                     created_at: r.created_at,
                     updated_at: r.updated_at,
-                    tags: map_tags(r.tags.into_iter(), &tags_with_order),
+                    tags: sort_map_into_tags_visible(&r.tags, &tags_with_order),
                 }),
                 thinking_note: None,
                 kind: JournalKind::ReadingNote,
                 sort_key: r.date,
             })
             .collect::<VecDeque<_>>();
-        let mut thinking_notes = thinking_notes
+        let thinking_notes = thinking_notes
             .into_iter()
             .map(|t| JournalVisibleWithTags {
                 diary: None,
@@ -144,51 +144,15 @@ impl JournalServiceQuery for JournalService<'_> {
                     resolved_at: t.resolved_at,
                     created_at: t.created_at,
                     updated_at: t.updated_at,
-                    tags: map_tags(t.tags.into_iter(), &tags_with_order),
+                    tags: sort_map_into_tags_visible(&t.tags, &tags_with_order),
                 }),
                 kind: JournalKind::ThinkingNote,
                 sort_key: t.resolved_at.unwrap_or(t.updated_at).date_naive(),
             })
             .collect::<VecDeque<_>>();
 
-        let mut res = vec![];
         let count = diaries.len() + reading_notes.len() + thinking_notes.len();
-
-        let mut first_thinking_note_is_unresolved = thinking_notes
-            .front()
-            .is_some_and(|t| t.thinking_note.as_ref().unwrap().resolved_at.is_none());
-
-        for _ in 0..count {
-            if first_thinking_note_is_unresolved {
-                res.push(thinking_notes.pop_front().unwrap().into());
-                first_thinking_note_is_unresolved = thinking_notes
-                    .front()
-                    .is_some_and(|t| t.thinking_note.as_ref().unwrap().resolved_at.is_none());
-                continue;
-            }
-
-            let diary_remains = diaries.len() > 0;
-            let reading_note_remains = reading_notes.len() > 0;
-            let thinking_note_remains = thinking_notes.len() > 0;
-
-            let first = match (diary_remains, reading_note_remains, thinking_note_remains) {
-                (true, false, false) => diaries.pop_front().unwrap().into(),
-                (false, true, false) => reading_notes.pop_front().unwrap().into(),
-                (false, false, true) => thinking_notes.pop_front().unwrap().into(),
-                (true, true, false) => get_newer(&mut diaries, &mut reading_notes).pop_front().unwrap().into(),
-                (true, false, true) => get_newer(&mut diaries, &mut thinking_notes).pop_front().unwrap().into(),
-                (false, true, true) => get_newer(&mut reading_notes, &mut thinking_notes)
-                    .pop_front()
-                    .unwrap()
-                    .into(),
-                (true, true, true) => get_newer(get_newer(&mut diaries, &mut reading_notes), &mut thinking_notes)
-                    .pop_front()
-                    .unwrap()
-                    .into(),
-                (false, false, false) => unreachable!("This should not happen, (None, None, None)."),
-            };
-            res.push(first);
-        }
+        let res = merge_sort_journals(diaries, reading_notes, thinking_notes, count);
 
         Ok(res)
     }
@@ -258,14 +222,14 @@ impl JournalServiceQuery for JournalService<'_> {
         .await?;
 
         let tags_with_order = get_tags(user_id, self.db).await?;
-        let mut diaries = diaries
+        let diaries = diaries
             .into_iter()
             .map(|d| JournalVisibleWithTags {
                 diary: Some(DiaryVisibleWithTags {
                     id: d.id,
                     text: d.text,
                     date: d.date,
-                    tags: map_tags(d.tags.into_iter(), &tags_with_order),
+                    tags: sort_map_into_tags_visible(&d.tags, &tags_with_order),
                 }),
                 reading_note: None,
                 thinking_note: None,
@@ -273,7 +237,7 @@ impl JournalServiceQuery for JournalService<'_> {
                 sort_key: d.date,
             })
             .collect::<VecDeque<_>>();
-        let mut reading_notes = reading_notes
+        let reading_notes = reading_notes
             .into_iter()
             .map(|r| JournalVisibleWithTags {
                 diary: None,
@@ -285,14 +249,14 @@ impl JournalServiceQuery for JournalService<'_> {
                     date: r.date,
                     created_at: r.created_at,
                     updated_at: r.updated_at,
-                    tags: map_tags(r.tags.into_iter(), &tags_with_order),
+                    tags: sort_map_into_tags_visible(&r.tags, &tags_with_order),
                 }),
                 thinking_note: None,
                 kind: JournalKind::ReadingNote,
                 sort_key: r.date,
             })
             .collect::<VecDeque<_>>();
-        let mut thinking_notes = thinking_notes
+        let thinking_notes = thinking_notes
             .into_iter()
             .map(|t| JournalVisibleWithTags {
                 diary: None,
@@ -305,51 +269,15 @@ impl JournalServiceQuery for JournalService<'_> {
                     resolved_at: t.resolved_at,
                     created_at: t.created_at,
                     updated_at: t.updated_at,
-                    tags: map_tags(t.tags.into_iter(), &tags_with_order),
+                    tags: sort_map_into_tags_visible(&t.tags, &tags_with_order),
                 }),
                 kind: JournalKind::ThinkingNote,
                 sort_key: t.resolved_at.unwrap_or(t.updated_at).date_naive(),
             })
             .collect::<VecDeque<_>>();
 
-        let mut res = vec![];
         let count = diaries.len() + reading_notes.len() + thinking_notes.len();
-
-        let mut first_thinking_note_is_unresolved = thinking_notes
-            .front()
-            .is_some_and(|t| t.thinking_note.as_ref().unwrap().resolved_at.is_none());
-
-        for _ in 0..count {
-            if first_thinking_note_is_unresolved {
-                res.push(thinking_notes.pop_front().unwrap().into());
-                first_thinking_note_is_unresolved = thinking_notes
-                    .front()
-                    .is_some_and(|t| t.thinking_note.as_ref().unwrap().resolved_at.is_none());
-                continue;
-            }
-
-            let diary_remains = diaries.len() > 0;
-            let reading_note_remains = reading_notes.len() > 0;
-            let thinking_note_remains = thinking_notes.len() > 0;
-
-            let first = match (diary_remains, reading_note_remains, thinking_note_remains) {
-                (true, false, false) => diaries.pop_front().unwrap().into(),
-                (false, true, false) => reading_notes.pop_front().unwrap().into(),
-                (false, false, true) => thinking_notes.pop_front().unwrap().into(),
-                (true, true, false) => get_newer(&mut diaries, &mut reading_notes).pop_front().unwrap().into(),
-                (true, false, true) => get_newer(&mut diaries, &mut thinking_notes).pop_front().unwrap().into(),
-                (false, true, true) => get_newer(&mut reading_notes, &mut thinking_notes)
-                    .pop_front()
-                    .unwrap()
-                    .into(),
-                (true, true, true) => get_newer(get_newer(&mut diaries, &mut reading_notes), &mut thinking_notes)
-                    .pop_front()
-                    .unwrap()
-                    .into(),
-                (false, false, false) => unreachable!("This should not happen, (None, None, None)."),
-            };
-            res.push(first);
-        }
+        let res = merge_sort_journals(diaries, reading_notes, thinking_notes, count);
 
         Ok(res)
     }
@@ -500,14 +428,65 @@ async fn get_tags(
         }))
 }
 
-fn map_tags(tags: IntoIter<tag::ModelEx>, tags_with_order: &HashMap<Uuid, TagWithOrder>) -> Vec<TagVisible> {
+fn sort_map_into_tags_visible(
+    tags: &HasMany<tag::Entity>,
+    tags_with_order: &HashMap<Uuid, TagWithOrder>,
+) -> Vec<TagVisible> {
     let mut tags = tags
+        .iter()
         .map(|t| tags_with_order.get(&t.id))
         .filter(|t| t.is_some())
         .map(|t| t.unwrap())
         .collect::<Vec<_>>();
     tags.sort_by_key(|t| t.order);
     tags.iter().map(|t| t.tag.clone()).collect()
+}
+
+fn merge_sort_journals(
+    mut diaries: VecDeque<JournalVisibleWithTags>,
+    mut reading_notes: VecDeque<JournalVisibleWithTags>,
+    mut thinking_notes: VecDeque<JournalVisibleWithTags>,
+    total_count: usize,
+) -> Vec<JournalVisibleWithTags> {
+    let mut res = vec![];
+
+    let mut first_thinking_note_is_unresolved = thinking_notes
+        .front()
+        .is_some_and(|t| t.thinking_note.as_ref().unwrap().resolved_at.is_none());
+
+    for _ in 0..total_count {
+        if first_thinking_note_is_unresolved {
+            res.push(thinking_notes.pop_front().unwrap().into());
+            first_thinking_note_is_unresolved = thinking_notes
+                .front()
+                .is_some_and(|t| t.thinking_note.as_ref().unwrap().resolved_at.is_none());
+            continue;
+        }
+
+        let diary_remains = diaries.len() > 0;
+        let reading_note_remains = reading_notes.len() > 0;
+        let thinking_note_remains = thinking_notes.len() > 0;
+
+        let first = match (diary_remains, reading_note_remains, thinking_note_remains) {
+            (true, false, false) => diaries.pop_front().unwrap().into(),
+            (false, true, false) => reading_notes.pop_front().unwrap().into(),
+            (false, false, true) => thinking_notes.pop_front().unwrap().into(),
+            (true, true, false) => get_newer(&mut diaries, &mut reading_notes).pop_front().unwrap().into(),
+            (true, false, true) => get_newer(&mut diaries, &mut thinking_notes).pop_front().unwrap().into(),
+            (false, true, true) => get_newer(&mut reading_notes, &mut thinking_notes)
+                .pop_front()
+                .unwrap()
+                .into(),
+            (true, true, true) => get_newer(get_newer(&mut diaries, &mut reading_notes), &mut thinking_notes)
+                .pop_front()
+                .unwrap()
+                .into(),
+            (false, false, false) => unreachable!("This should not happen, (None, None, None)."),
+        };
+        res.push(first);
+    }
+
+    res
 }
 
 fn get_newer<'a>(
