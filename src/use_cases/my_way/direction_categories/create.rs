@@ -38,6 +38,6 @@ pub async fn create_direction_category<'a>(
             user_id: user.id,
         })
         .await
-        .map(|category| DirectionCategoryVisible::from(category))
+        .map(|category| DirectionCategoryVisible { id: category.id, name: category.name })
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
 }

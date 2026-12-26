@@ -1,25 +1,9 @@
-use sea_orm::DerivePartialModel;
-
-use entities::{direction_category, prelude::DirectionCategory};
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, DerivePartialModel, PartialEq, Debug)]
-#[sea_orm(entity = "DirectionCategory")]
+#[derive(Serialize, Deserialize, PartialEq, Debug)]
 pub struct DirectionCategoryVisible {
     pub id: uuid::Uuid,
     pub name: String,
-}
-
-impl From<&direction_category::Model> for DirectionCategoryVisible {
-    fn from(item: &direction_category::Model) -> Self {
-        DirectionCategoryVisible { id: item.id, name: item.name.clone() }
-    }
-}
-
-impl From<direction_category::Model> for DirectionCategoryVisible {
-    fn from(item: direction_category::Model) -> Self {
-        DirectionCategoryVisible::from(&item)
-    }
 }
 
 #[derive(Deserialize, Debug, Serialize)]

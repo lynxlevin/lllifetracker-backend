@@ -44,5 +44,5 @@ pub async fn create_diary<'a>(
         })
         .await?;
 
-    Ok(DiaryVisible::from(diary))
+    Ok(DiaryVisible { id: diary.id, text: diary.text, date: diary.date })
 }

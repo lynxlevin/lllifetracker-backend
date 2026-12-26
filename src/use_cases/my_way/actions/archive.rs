@@ -37,5 +37,15 @@ pub async fn archive_action<'a>(
 ) -> Result<ActionVisible, ArchiveActionError> {
     let action = action_service.archive(ActionArchiveParams { user, action_id }).await?;
 
-    Ok(ActionVisible::from(action))
+    Ok(ActionVisible {
+        id: action.id,
+        name: action.name,
+        discipline: action.discipline,
+        memo: action.memo,
+        color: action.color,
+        track_type: action.track_type,
+        archived: action.archived,
+        created_at: action.created_at,
+        updated_at: action.updated_at,
+    })
 }

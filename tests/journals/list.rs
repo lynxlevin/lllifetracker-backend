@@ -2,7 +2,10 @@ use actix_web::{http, test, HttpMessage};
 use chrono::{Duration, Utc};
 use sea_orm::{ActiveModelTrait, DbErr};
 
-use crate::utils::{init_app, Connections};
+use crate::{
+    journals::helpers::IntoJournalResponse,
+    utils::{init_app, Connections},
+};
 use common::factory::{self, *};
 use use_cases::journal::types::JournalVisibleWithTags;
 
@@ -42,11 +45,11 @@ async fn test_order() -> Result<(), DbErr> {
 
     let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
     let expected = vec![
-        JournalVisibleWithTags::from((thinking_note, vec![])),
-        JournalVisibleWithTags::from((diary, vec![])),
-        JournalVisibleWithTags::from((resolved_thinking_note_0, vec![])),
-        JournalVisibleWithTags::from((reading_note, vec![])),
-        JournalVisibleWithTags::from((resolved_thinking_note_1, vec![])),
+        thinking_note.into_journal(vec![]),
+        diary.into_journal(vec![]),
+        resolved_thinking_note_0.into_journal(vec![]),
+        reading_note.into_journal(vec![]),
+        resolved_thinking_note_1.into_journal(vec![]),
     ];
 
     assert_eq!(body.len(), expected.len());

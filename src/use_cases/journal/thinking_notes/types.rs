@@ -1,11 +1,8 @@
 use chrono::{DateTime, FixedOffset};
-use entities::{prelude::ThinkingNote, thinking_note};
-use sea_orm::DerivePartialModel;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-#[derive(Serialize, Deserialize, DerivePartialModel, PartialEq, Debug)]
-#[sea_orm(entity = "ThinkingNote")]
+#[derive(Serialize, Deserialize, PartialEq, Debug)]
 pub struct ThinkingNoteVisible {
     pub id: Uuid,
     pub question: Option<String>,
@@ -14,20 +11,6 @@ pub struct ThinkingNoteVisible {
     pub resolved_at: Option<DateTime<FixedOffset>>,
     pub created_at: DateTime<FixedOffset>,
     pub updated_at: DateTime<FixedOffset>,
-}
-
-impl From<thinking_note::Model> for ThinkingNoteVisible {
-    fn from(item: thinking_note::Model) -> Self {
-        ThinkingNoteVisible {
-            id: item.id,
-            question: item.question,
-            thought: item.thought,
-            answer: item.answer,
-            resolved_at: item.resolved_at,
-            created_at: item.created_at,
-            updated_at: item.updated_at,
-        }
-    }
 }
 
 #[derive(Deserialize, Debug, Serialize, Default)]

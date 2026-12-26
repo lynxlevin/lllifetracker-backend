@@ -26,6 +26,13 @@ pub async fn create_ambition<'a>(
             user_id: user.id,
         })
         .await
-        .map(|ambition| AmbitionVisible::from(ambition))
+        .map(|ambition| AmbitionVisible {
+            id: ambition.id,
+            name: ambition.name,
+            description: ambition.description,
+            archived: ambition.archived,
+            created_at: ambition.created_at,
+            updated_at: ambition.updated_at,
+        })
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
 }

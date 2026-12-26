@@ -6,7 +6,7 @@ use std::{
 use chrono::{DateTime, FixedOffset, NaiveDate};
 use entities::{
     action, ambition, diaries_tags, diary, direction, reading_note, reading_notes_tags,
-    tag::{self, Model, TagType},
+    tag::{self, TagType},
     thinking_note, thinking_note_tags, JournalKind,
 };
 use sea_orm::{
@@ -24,11 +24,6 @@ pub struct TagVisible {
     pub name: String,
     pub r#type: TagType,
     pub created_at: chrono::DateTime<chrono::FixedOffset>,
-}
-impl From<(&Model, String)> for TagVisible {
-    fn from(value: (&Model, String)) -> Self {
-        Self { id: value.0.id, name: value.1, r#type: value.0.r#type.clone(), created_at: value.0.created_at }
-    }
 }
 
 #[derive(Serialize, Deserialize, PartialEq, Debug)]

@@ -41,6 +41,14 @@ pub async fn create_direction<'a>(
             user_id: user.id,
         })
         .await
-        .map(|direction| DirectionVisible::from(direction))
+        .map(|direction| DirectionVisible {
+            id: direction.id,
+            name: direction.name,
+            description: direction.description,
+            category_id: direction.category_id,
+            archived: direction.archived,
+            created_at: direction.created_at,
+            updated_at: direction.updated_at,
+        })
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
 }

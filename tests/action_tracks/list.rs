@@ -4,7 +4,7 @@ use entities::action_track;
 use sea_orm::{ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter};
 use use_cases::my_way::action_tracks::types::ActionTrackVisible;
 
-use crate::utils::Connections;
+use crate::{action_tracks::helpers::IntoActionTrackResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
@@ -35,8 +35,8 @@ async fn happy_path() -> Result<(), DbErr> {
     let res: Vec<ActionTrackVisible> = test::read_body_json(resp).await;
 
     let expected = vec![
-        ActionTrackVisible::from(action_track_1),
-        ActionTrackVisible::from(action_track_0),
+        action_track_1.into_action_track_visible(),
+        action_track_0.into_action_track_visible(),
     ];
 
     assert_eq!(res.len(), expected.len());
@@ -72,7 +72,7 @@ async fn happy_path_active_only() -> Result<(), DbErr> {
 
     let res: Vec<ActionTrackVisible> = test::read_body_json(resp).await;
 
-    let expected = vec![ActionTrackVisible::from(active_action_track)];
+    let expected = vec![active_action_track.into_action_track_visible()];
 
     assert_eq!(res.len(), expected.len());
     assert_eq!(res[0], expected[0]);
@@ -119,8 +119,8 @@ async fn happy_path_started_at_lgte() -> Result<(), DbErr> {
     assert_eq!(
         res,
         expected
-            .iter()
-            .map(|track| ActionTrackVisible::from(track))
+            .into_iter()
+            .map(|track| track.into_action_track_visible())
             .collect::<Vec<_>>()
     );
 

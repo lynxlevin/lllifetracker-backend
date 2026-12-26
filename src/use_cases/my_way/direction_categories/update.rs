@@ -35,6 +35,6 @@ pub async fn update_direction_category<'a>(
     category_adapter
         .update(category, UpdateDirectionCategoryParams { name: params.name.clone() })
         .await
-        .map(|category| DirectionCategoryVisible::from(category))
+        .map(|category| DirectionCategoryVisible { id: category.id, name: category.name })
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
 }

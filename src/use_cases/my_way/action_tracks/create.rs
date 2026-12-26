@@ -42,5 +42,11 @@ pub async fn create_action_track<'a>(
         .create(ActionTrackCreateParams { user, action_id: req.action_id, started_at: req.started_at })
         .await?;
 
-    Ok(ActionTrackVisible::from(action_track))
+    Ok(ActionTrackVisible {
+        id: action_track.id,
+        action_id: action_track.action_id,
+        started_at: action_track.started_at,
+        ended_at: action_track.ended_at,
+        duration: action_track.duration,
+    })
 }

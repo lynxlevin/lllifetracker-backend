@@ -52,5 +52,11 @@ pub async fn set_new_action_goal<'a>(
         })
         .await?;
 
-    Ok(ActionGoalVisible::from(action_goal))
+    Ok(ActionGoalVisible {
+        id: action_goal.id,
+        from_date: action_goal.from_date,
+        to_date: action_goal.to_date,
+        duration_seconds: action_goal.duration_seconds,
+        count: action_goal.count,
+    })
 }

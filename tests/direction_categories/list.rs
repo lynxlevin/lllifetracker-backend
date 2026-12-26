@@ -2,7 +2,7 @@ use actix_web::{http, test, HttpMessage};
 use sea_orm::{ActiveModelTrait, DbErr};
 use use_cases::my_way::direction_categories::types::DirectionCategoryVisible;
 
-use crate::utils::Connections;
+use crate::{direction_categories::helpers::IntoDirectionCategoryResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
@@ -32,9 +32,9 @@ async fn happy_path() -> Result<(), DbErr> {
 
     let res: Vec<DirectionCategoryVisible> = test::read_body_json(resp).await;
     let expected = vec![
-        DirectionCategoryVisible::from(category_1),
-        DirectionCategoryVisible::from(category_0),
-        DirectionCategoryVisible::from(category_2),
+        category_1.into_direction_category_visible(),
+        category_0.into_direction_category_visible(),
+        category_2.into_direction_category_visible(),
     ];
 
     assert_eq!(res, expected);

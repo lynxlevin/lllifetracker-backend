@@ -54,5 +54,13 @@ pub async fn create_thinking_note<'a>(
         })
         .await?;
 
-    Ok(ThinkingNoteVisible::from(thinking_note))
+    Ok(ThinkingNoteVisible {
+        id: thinking_note.id,
+        question: thinking_note.question,
+        thought: thinking_note.thought,
+        answer: thinking_note.answer,
+        resolved_at: thinking_note.resolved_at,
+        created_at: thinking_note.created_at,
+        updated_at: thinking_note.updated_at,
+    })
 }

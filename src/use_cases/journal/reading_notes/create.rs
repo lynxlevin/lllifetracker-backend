@@ -55,5 +55,13 @@ pub async fn create_reading_note<'a>(
         })
         .await?;
 
-    Ok(ReadingNoteVisible::from(reading_note))
+    Ok(ReadingNoteVisible {
+        id: reading_note.id,
+        title: reading_note.title,
+        page_number: reading_note.page_number,
+        text: reading_note.text,
+        date: reading_note.date,
+        created_at: reading_note.created_at,
+        updated_at: reading_note.updated_at,
+    })
 }

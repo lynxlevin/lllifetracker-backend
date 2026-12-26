@@ -29,6 +29,13 @@ pub async fn unarchive_ambition<'a>(
     ambition_adapter
         .unarchive(ambition)
         .await
-        .map(|ambition| AmbitionVisible::from(ambition))
+        .map(|ambition| AmbitionVisible {
+            id: ambition.id,
+            name: ambition.name,
+            description: ambition.description,
+            archived: ambition.archived,
+            created_at: ambition.created_at,
+            updated_at: ambition.updated_at,
+        })
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
 }

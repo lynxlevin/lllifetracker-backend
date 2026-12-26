@@ -2,7 +2,7 @@ use actix_web::{http, test, HttpMessage};
 use sea_orm::{ActiveModelTrait, DbErr};
 use use_cases::my_way::ambitions::types::AmbitionVisible;
 
-use crate::utils::Connections;
+use crate::{ambitions::helpers::IntoAmbitionResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
@@ -33,9 +33,9 @@ async fn happy_path() -> Result<(), DbErr> {
 
     let res: Vec<AmbitionVisible> = test::read_body_json(resp).await;
     let expected = vec![
-        AmbitionVisible::from(ambition_0),
-        AmbitionVisible::from(ambition_1),
-        AmbitionVisible::from(archived_ambition),
+        ambition_0.into_ambition_visible(),
+        ambition_1.into_ambition_visible(),
+        archived_ambition.into_ambition_visible(),
     ];
 
     assert_eq!(res.len(), expected.len());

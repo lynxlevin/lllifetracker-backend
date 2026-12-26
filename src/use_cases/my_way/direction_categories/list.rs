@@ -26,8 +26,8 @@ pub async fn list_direction_categories<'a>(
         .await
     {
         Ok(categories) => Ok(categories
-            .iter()
-            .map(|category| DirectionCategoryVisible::from(category))
+            .into_iter()
+            .map(|category| DirectionCategoryVisible { id: category.id, name: category.name })
             .collect::<Vec<_>>()),
         Err(e) => Err(UseCaseError::InternalServerError(format!("{:?}", e))),
     }

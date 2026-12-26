@@ -23,8 +23,15 @@ pub async fn list_ambitions<'a>(
         .await
     {
         Ok(ambitions) => Ok(ambitions
-            .iter()
-            .map(|ambition| AmbitionVisible::from(ambition))
+            .into_iter()
+            .map(|ambition| AmbitionVisible {
+                id: ambition.id,
+                name: ambition.name,
+                description: ambition.description,
+                archived: ambition.archived,
+                created_at: ambition.created_at,
+                updated_at: ambition.updated_at,
+            })
             .collect::<Vec<_>>()),
         Err(e) => Err(UseCaseError::InternalServerError(format!("{:?}", e))),
     }

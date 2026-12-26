@@ -6,12 +6,13 @@ use actix_web::{
 use chrono::Utc;
 use sea_orm::{ActiveModelTrait, DbErr};
 
-use crate::utils::{init_app, Connections};
-use common::factory::{self, create_tags, DiaryFactory, ReadingNoteFactory, TagParam, ThinkingNoteFactory};
-use use_cases::{
-    journal::types::{JournalSearchRequest, JournalVisibleWithTags},
-    tags::types::TagVisible,
+use crate::{
+    journals::helpers::IntoJournalResponse,
+    tags::helpers::IntoTagResponse,
+    utils::{init_app, Connections},
 };
+use common::factory::{self, create_tags, DiaryFactory, ReadingNoteFactory, TagParam, ThinkingNoteFactory};
+use use_cases::journal::types::{JournalSearchRequest, JournalVisibleWithTags};
 
 const URI: &str = "/api/journals/search";
 fn get_client() -> TestRequest {
@@ -64,11 +65,11 @@ async fn texts_should_be_space_separated_and_condition() -> Result<(), DbErr> {
 
     let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
     let expected = vec![
-        JournalVisibleWithTags::from((hit_3, vec![])),
-        JournalVisibleWithTags::from((hit_2, vec![])),
-        JournalVisibleWithTags::from((hit_1, vec![])),
-        JournalVisibleWithTags::from((hit_0, vec![])),
-        JournalVisibleWithTags::from((hit_4, vec![])),
+        hit_3.into_journal(vec![]),
+        hit_2.into_journal(vec![]),
+        hit_1.into_journal(vec![]),
+        hit_0.into_journal(vec![]),
+        hit_4.into_journal(vec![]),
     ];
 
     assert_eq!(body.len(), expected.len());
@@ -138,30 +139,12 @@ async fn tags_should_be_or_condition() -> Result<(), DbErr> {
 
     let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
     let expected = vec![
-        JournalVisibleWithTags::from((
-            hit_diary_1,
-            vec![TagVisible::from((tag_1, tag_1.name.clone().unwrap()))],
-        )),
-        JournalVisibleWithTags::from((
-            hit_diary_0,
-            vec![TagVisible::from((tag_0, tag_0.name.clone().unwrap()))],
-        )),
-        JournalVisibleWithTags::from((
-            hit_reading_note_1,
-            vec![TagVisible::from((tag_1, tag_1.name.clone().unwrap()))],
-        )),
-        JournalVisibleWithTags::from((
-            hit_reading_note_0,
-            vec![TagVisible::from((tag_0, tag_0.name.clone().unwrap()))],
-        )),
-        JournalVisibleWithTags::from((
-            hit_thinking_note_1,
-            vec![TagVisible::from((tag_1, tag_1.name.clone().unwrap()))],
-        )),
-        JournalVisibleWithTags::from((
-            hit_thinking_note_0,
-            vec![TagVisible::from((tag_0, tag_0.name.clone().unwrap()))],
-        )),
+        hit_diary_1.into_journal(vec![tag_1.into_tag_visible(tag_1.name.clone().unwrap())]),
+        hit_diary_0.into_journal(vec![tag_0.into_tag_visible(tag_0.name.clone().unwrap())]),
+        hit_reading_note_1.into_journal(vec![tag_1.into_tag_visible(tag_1.name.clone().unwrap())]),
+        hit_reading_note_0.into_journal(vec![tag_0.into_tag_visible(tag_0.name.clone().unwrap())]),
+        hit_thinking_note_1.into_journal(vec![tag_1.into_tag_visible(tag_1.name.clone().unwrap())]),
+        hit_thinking_note_0.into_journal(vec![tag_0.into_tag_visible(tag_0.name.clone().unwrap())]),
     ];
 
     assert_eq!(body.len(), expected.len());
@@ -232,15 +215,9 @@ async fn text_and_tag_combination_should_be_and_condition() -> Result<(), DbErr>
 
     let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
     let expected = vec![
-        JournalVisibleWithTags::from((hit_diary, vec![TagVisible::from((&tag, tag.name.clone().unwrap()))])),
-        JournalVisibleWithTags::from((
-            hit_reading_note,
-            vec![TagVisible::from((&tag, tag.name.clone().unwrap()))],
-        )),
-        JournalVisibleWithTags::from((
-            hit_thinking_note,
-            vec![TagVisible::from((&tag, tag.name.clone().unwrap()))],
-        )),
+        hit_diary.into_journal(vec![(&tag).into_tag_visible(tag.name.clone().unwrap())]),
+        hit_reading_note.into_journal(vec![(&tag).into_tag_visible(tag.name.clone().unwrap())]),
+        hit_thinking_note.into_journal(vec![(&tag).into_tag_visible(tag.name.clone().unwrap())]),
     ];
 
     assert_eq!(body.len(), expected.len());
@@ -294,27 +271,18 @@ async fn all_linked_tags_other_than_queried_should_be_returned() -> Result<(), D
 
     let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
     let expected = vec![
-        JournalVisibleWithTags::from((
-            diary,
-            vec![
-                TagVisible::from((tag_0, tag_0.name.clone().unwrap())),
-                TagVisible::from((tag_1, tag_1.name.clone().unwrap())),
-            ],
-        )),
-        JournalVisibleWithTags::from((
-            reading_note,
-            vec![
-                TagVisible::from((tag_0, tag_0.name.clone().unwrap())),
-                TagVisible::from((tag_1, tag_1.name.clone().unwrap())),
-            ],
-        )),
-        JournalVisibleWithTags::from((
-            thinking_note,
-            vec![
-                TagVisible::from((tag_0, tag_0.name.clone().unwrap())),
-                TagVisible::from((tag_1, tag_1.name.clone().unwrap())),
-            ],
-        )),
+        diary.into_journal(vec![
+            tag_0.into_tag_visible(tag_0.name.clone().unwrap()),
+            tag_1.into_tag_visible(tag_1.name.clone().unwrap()),
+        ]),
+        reading_note.into_journal(vec![
+            tag_0.into_tag_visible(tag_0.name.clone().unwrap()),
+            tag_1.into_tag_visible(tag_1.name.clone().unwrap()),
+        ]),
+        thinking_note.into_journal(vec![
+            tag_0.into_tag_visible(tag_0.name.clone().unwrap()),
+            tag_1.into_tag_visible(tag_1.name.clone().unwrap()),
+        ]),
     ];
 
     assert_eq!(body.len(), expected.len());

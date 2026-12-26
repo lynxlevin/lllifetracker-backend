@@ -4,7 +4,7 @@ use sea_orm::{ActiveModelTrait, DbErr, EntityTrait};
 use use_cases::my_way::action_goals::types::{ActionGoalSetNewRequest, ActionGoalVisible};
 use uuid::Uuid;
 
-use crate::utils::Connections;
+use crate::{action_goals::helpers::IntoActionGoalResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, ActionFactory, ActionGoalFactory};
@@ -37,7 +37,7 @@ async fn happy_path_time_span() -> Result<(), DbErr> {
 
     let action_goal_in_db = action_goal::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
     assert_eq!(action_goal_in_db.user_id, user.id);
-    assert_eq!(ActionGoalVisible::from(action_goal_in_db), res);
+    assert_eq!(action_goal_in_db.into_action_goal_visible(), res);
 
     Ok(())
 }
@@ -72,7 +72,7 @@ async fn happy_path_count() -> Result<(), DbErr> {
 
     let action_goal_in_db = action_goal::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
     assert_eq!(action_goal_in_db.user_id, user.id);
-    assert_eq!(ActionGoalVisible::from(action_goal_in_db), res);
+    assert_eq!(action_goal_in_db.into_action_goal_visible(), res);
 
     Ok(())
 }

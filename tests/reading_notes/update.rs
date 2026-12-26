@@ -10,7 +10,7 @@ use sea_orm::{
 use use_cases::journal::reading_notes::types::{ReadingNoteUpdateRequest, ReadingNoteVisible};
 use uuid::Uuid;
 
-use crate::utils::Connections;
+use crate::{reading_notes::helpers::IntoReadingNoteResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
@@ -59,7 +59,7 @@ async fn happy_path() -> Result<(), DbErr> {
 
     let reading_note_in_db = reading_note::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
     assert_eq!(reading_note_in_db.user_id, user.id);
-    assert_eq!(ReadingNoteVisible::from(reading_note_in_db), res);
+    assert_eq!(reading_note_in_db.into_reading_note_visible(), res);
 
     let linked_tag_ids: Vec<uuid::Uuid> = reading_notes_tags::Entity::find()
         .column_as(reading_notes_tags::Column::TagId, QueryAs::TagId)
@@ -146,7 +146,7 @@ async fn ignore_unrelated_tag_ids() -> Result<(), DbErr> {
 
     let reading_note_in_db = reading_note::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
     assert_eq!(reading_note_in_db.user_id, user.id);
-    assert_eq!(ReadingNoteVisible::from(reading_note_in_db), res);
+    assert_eq!(reading_note_in_db.into_reading_note_visible(), res);
 
     let linked_tag_ids: Vec<uuid::Uuid> = reading_notes_tags::Entity::find()
         .column_as(reading_notes_tags::Column::TagId, QueryAs::TagId)

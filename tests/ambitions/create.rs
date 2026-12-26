@@ -2,7 +2,7 @@ use actix_web::{http, test, HttpMessage};
 use sea_orm::{ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter};
 use use_cases::my_way::ambitions::types::{AmbitionCreateRequest, AmbitionVisible};
 
-use crate::utils::Connections;
+use crate::{ambitions::helpers::IntoAmbitionResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory;
@@ -35,7 +35,7 @@ async fn happy_path() -> Result<(), DbErr> {
     assert_eq!(ambition_in_db.archived, false);
     assert_eq!(ambition_in_db.ordering, None);
 
-    assert_eq!(AmbitionVisible::from(ambition_in_db), res);
+    assert_eq!(ambition_in_db.into_ambition_visible(), res);
 
     let tag_in_db = tag::Entity::find()
         .filter(tag::Column::UserId.eq(user.id))
@@ -74,7 +74,7 @@ async fn happy_path_no_description() -> Result<(), DbErr> {
     assert_eq!(ambition_in_db.archived, false);
     assert_eq!(ambition_in_db.ordering, None);
 
-    assert_eq!(AmbitionVisible::from(ambition_in_db), res);
+    assert_eq!(ambition_in_db.into_ambition_visible(), res);
 
     let tag_in_db = tag::Entity::find()
         .filter(tag::Column::UserId.eq(user.id))

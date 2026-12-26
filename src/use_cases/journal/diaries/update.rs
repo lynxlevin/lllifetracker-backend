@@ -51,5 +51,5 @@ pub async fn update_diary<'a>(
         })
         .await?;
 
-    Ok(DiaryVisible::from(diary))
+    Ok(DiaryVisible { id: diary.id, text: diary.text, date: diary.date })
 }

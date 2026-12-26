@@ -1,11 +1,8 @@
 use chrono::{DateTime, FixedOffset};
-use sea_orm::DerivePartialModel;
 
-use entities::{ambition, prelude::Ambition};
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, DerivePartialModel, PartialEq, Debug)]
-#[sea_orm(entity = "Ambition")]
+#[derive(Serialize, Deserialize, PartialEq, Debug)]
 pub struct AmbitionVisible {
     pub id: uuid::Uuid,
     pub name: String,
@@ -13,25 +10,6 @@ pub struct AmbitionVisible {
     pub archived: bool,
     pub created_at: DateTime<FixedOffset>,
     pub updated_at: DateTime<FixedOffset>,
-}
-
-impl From<&ambition::Model> for AmbitionVisible {
-    fn from(item: &ambition::Model) -> Self {
-        AmbitionVisible {
-            id: item.id,
-            name: item.name.clone(),
-            description: item.description.clone(),
-            archived: item.archived,
-            created_at: item.created_at,
-            updated_at: item.updated_at,
-        }
-    }
-}
-
-impl From<ambition::Model> for AmbitionVisible {
-    fn from(item: ambition::Model) -> Self {
-        AmbitionVisible::from(&item)
-    }
 }
 
 #[derive(Deserialize, Debug, Serialize)]

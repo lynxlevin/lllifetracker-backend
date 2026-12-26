@@ -3,7 +3,7 @@ use chrono::{DateTime, SubsecRound, TimeDelta, Utc};
 use sea_orm::{ActiveModelTrait, DbErr, EntityTrait};
 use use_cases::my_way::action_tracks::types::{ActionTrackUpdateRequest, ActionTrackVisible};
 
-use crate::utils::Connections;
+use crate::{action_tracks::helpers::IntoActionTrackResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
@@ -43,7 +43,7 @@ async fn happy_path() -> Result<(), DbErr> {
         .await?
         .unwrap();
     assert_eq!(action_track_in_db.user_id, user.id);
-    assert_eq!(ActionTrackVisible::from(action_track_in_db), res);
+    assert_eq!(action_track_in_db.into_action_track_visible(), res);
 
     Ok(())
 }
