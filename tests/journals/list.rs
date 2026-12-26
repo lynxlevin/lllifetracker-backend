@@ -7,7 +7,7 @@ use crate::{
     utils::{init_app, Connections},
 };
 use common::factory::{self, *};
-use use_cases::journal::types::JournalVisibleWithTags;
+use use_cases::journal::types::JournalVisible;
 
 #[actix_web::test]
 async fn test_order() -> Result<(), DbErr> {
@@ -43,7 +43,7 @@ async fn test_order() -> Result<(), DbErr> {
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::OK);
 
-    let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
+    let body: Vec<JournalVisible> = test::read_body_json(resp).await;
     let expected = vec![
         thinking_note.into_journal(vec![]),
         diary.into_journal(vec![]),

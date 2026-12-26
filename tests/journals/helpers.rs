@@ -1,18 +1,18 @@
 use entities::{diary, reading_note, thinking_note, JournalKind};
 use use_cases::{
     journal::types::{
-        DiaryVisibleWithTags, JournalVisibleWithTags, ReadingNoteVisibleWithTags, ThinkingNoteVisibleWithTags,
+        DiaryVisibleWithTags, JournalVisible, ReadingNoteVisibleWithTags, ThinkingNoteVisibleWithTags,
     },
     tags::types::TagVisible,
 };
 
 pub trait IntoJournalResponse {
-    fn into_journal(self, tags: Vec<TagVisible>) -> JournalVisibleWithTags;
+    fn into_journal(self, tags: Vec<TagVisible>) -> JournalVisible;
 }
 
 impl IntoJournalResponse for diary::Model {
-    fn into_journal(self, tags: Vec<TagVisible>) -> JournalVisibleWithTags {
-        JournalVisibleWithTags {
+    fn into_journal(self, tags: Vec<TagVisible>) -> JournalVisible {
+        JournalVisible {
             diary: Some(DiaryVisibleWithTags { id: self.id, text: self.text, date: self.date, tags }),
             reading_note: None,
             thinking_note: None,
@@ -21,8 +21,8 @@ impl IntoJournalResponse for diary::Model {
     }
 }
 impl IntoJournalResponse for reading_note::Model {
-    fn into_journal(self, tags: Vec<TagVisible>) -> JournalVisibleWithTags {
-        JournalVisibleWithTags {
+    fn into_journal(self, tags: Vec<TagVisible>) -> JournalVisible {
+        JournalVisible {
             diary: None,
             reading_note: Some(ReadingNoteVisibleWithTags {
                 id: self.id,
@@ -40,8 +40,8 @@ impl IntoJournalResponse for reading_note::Model {
     }
 }
 impl IntoJournalResponse for thinking_note::Model {
-    fn into_journal(self, tags: Vec<TagVisible>) -> JournalVisibleWithTags {
-        JournalVisibleWithTags {
+    fn into_journal(self, tags: Vec<TagVisible>) -> JournalVisible {
+        JournalVisible {
             diary: None,
             reading_note: None,
             thinking_note: Some(ThinkingNoteVisibleWithTags {

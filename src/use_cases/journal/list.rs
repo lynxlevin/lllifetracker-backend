@@ -6,7 +6,7 @@ use domain_services::{
 use entities::user as user_entity;
 use thiserror::Error;
 
-use crate::journal::types::JournalVisibleWithTags;
+use crate::journal::types::JournalVisible;
 
 #[derive(Debug, Error)]
 pub enum ListJournalError {
@@ -23,7 +23,7 @@ pub enum ListJournalError {
 pub async fn list_journals<'a>(
     user: user_entity::Model,
     db: &Db,
-) -> Result<Vec<JournalVisibleWithTags>, ListJournalError> {
+) -> Result<Vec<JournalVisible>, ListJournalError> {
     let journal_service = JournalService::init(db);
     let journals = journal_service
         .list(user.id)
@@ -32,7 +32,7 @@ pub async fn list_journals<'a>(
 
     Ok(journals
         .into_iter()
-        .map(|j| JournalVisibleWithTags {
+        .map(|j| JournalVisible {
             diary: j.diary,
             reading_note: j.reading_note,
             thinking_note: j.thinking_note,

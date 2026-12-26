@@ -6,7 +6,7 @@ use domain_services::{
 use entities::user as user_entity;
 use thiserror::Error;
 
-use crate::journal::types::{JournalSearchRequest, JournalVisibleWithTags};
+use crate::journal::types::{JournalSearchRequest, JournalVisible};
 
 #[derive(Debug, Error)]
 pub enum SearchJournalError {
@@ -26,7 +26,7 @@ pub async fn search_journals<'a>(
     user: user_entity::Model,
     params: JournalSearchRequest,
     db: &Db,
-) -> Result<Vec<JournalVisibleWithTags>, SearchJournalError> {
+) -> Result<Vec<JournalVisible>, SearchJournalError> {
     let text_query = params.text.map_or(vec![], |text| {
         text.split([' ', '　']).map(|t| t.to_string()).collect::<Vec<_>>()
     });
@@ -42,7 +42,7 @@ pub async fn search_journals<'a>(
 
     Ok(journals
         .into_iter()
-        .map(|j| JournalVisibleWithTags {
+        .map(|j| JournalVisible {
             diary: j.diary,
             reading_note: j.reading_note,
             thinking_note: j.thinking_note,

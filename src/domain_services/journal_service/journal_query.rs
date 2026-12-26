@@ -56,9 +56,8 @@ pub struct ThinkingNoteVisibleWithTags {
     pub tags: Vec<TagVisible>,
 }
 
-// MYMEMO: 単なるJournalVisibleに改名したいかも
 #[derive(Serialize, Deserialize, PartialEq, Debug)]
-pub struct JournalVisibleWithTags {
+pub struct JournalVisible {
     pub diary: Option<DiaryVisibleWithTags>,
     pub reading_note: Option<ReadingNoteVisibleWithTags>,
     pub thinking_note: Option<ThinkingNoteVisibleWithTags>,
@@ -73,28 +72,24 @@ pub struct SearchJournalsQuery {
 }
 
 pub trait JournalServiceQuery {
-    fn list(
-        &self,
-        user_id: Uuid,
-    ) -> impl Future<Output = Result<Vec<JournalVisibleWithTags>, JournalServiceError>>;
+    fn list(&self, user_id: Uuid) -> impl Future<Output = Result<Vec<JournalVisible>, JournalServiceError>>;
     fn search(
         &self,
         query: SearchJournalsQuery,
-    ) -> impl Future<Output = Result<Vec<JournalVisibleWithTags>, JournalServiceError>>;
+    ) -> impl Future<Output = Result<Vec<JournalVisible>, JournalServiceError>>;
 }
 
 // MYMEMO: フロントも整理が必要
 impl JournalServiceQuery for JournalService<'_> {
-    async fn list(&self, user_id: Uuid) -> Result<Vec<JournalVisibleWithTags>, JournalServiceError> {
+    async fn list(&self, user_id: Uuid) -> Result<Vec<JournalVisible>, JournalServiceError> {
         let diaries = get_diaries(diary::Column::UserId.eq(user_id), self.db).await?;
         let reading_notes = get_reading_notes(reading_note::Column::UserId.eq(user_id), self.db).await?;
         let thinking_notes = get_thinking_notes(thinking_note::Column::UserId.eq(user_id), self.db).await?;
 
-        // MYMEMO: searchと全く同じ。でも上記の共通化メソッドには盛り込みたくない
         let tags_with_order = get_tags(user_id, self.db).await?;
         let diaries = diaries
             .into_iter()
-            .map(|d| JournalVisibleWithTags {
+            .map(|d| JournalVisible {
                 diary: Some(DiaryVisibleWithTags {
                     id: d.id,
                     text: d.text,
@@ -109,7 +104,7 @@ impl JournalServiceQuery for JournalService<'_> {
             .collect::<VecDeque<_>>();
         let reading_notes = reading_notes
             .into_iter()
-            .map(|r| JournalVisibleWithTags {
+            .map(|r| JournalVisible {
                 diary: None,
                 reading_note: Some(ReadingNoteVisibleWithTags {
                     id: r.id,
@@ -128,7 +123,7 @@ impl JournalServiceQuery for JournalService<'_> {
             .collect::<VecDeque<_>>();
         let thinking_notes = thinking_notes
             .into_iter()
-            .map(|t| JournalVisibleWithTags {
+            .map(|t| JournalVisible {
                 diary: None,
                 reading_note: None,
                 thinking_note: Some(ThinkingNoteVisibleWithTags {
@@ -152,10 +147,7 @@ impl JournalServiceQuery for JournalService<'_> {
         Ok(res)
     }
 
-    async fn search(
-        &self,
-        query: SearchJournalsQuery,
-    ) -> Result<Vec<JournalVisibleWithTags>, JournalServiceError> {
+    async fn search(&self, query: SearchJournalsQuery) -> Result<Vec<JournalVisible>, JournalServiceError> {
         let SearchJournalsQuery { user_id, tag_ids, text_query } = query;
         let tag_ids = tag_ids.unwrap_or(vec![]);
         let text_query = text_query.unwrap_or(vec![]);
@@ -219,7 +211,7 @@ impl JournalServiceQuery for JournalService<'_> {
         let tags_with_order = get_tags(user_id, self.db).await?;
         let diaries = diaries
             .into_iter()
-            .map(|d| JournalVisibleWithTags {
+            .map(|d| JournalVisible {
                 diary: Some(DiaryVisibleWithTags {
                     id: d.id,
                     text: d.text,
@@ -234,7 +226,7 @@ impl JournalServiceQuery for JournalService<'_> {
             .collect::<VecDeque<_>>();
         let reading_notes = reading_notes
             .into_iter()
-            .map(|r| JournalVisibleWithTags {
+            .map(|r| JournalVisible {
                 diary: None,
                 reading_note: Some(ReadingNoteVisibleWithTags {
                     id: r.id,
@@ -253,7 +245,7 @@ impl JournalServiceQuery for JournalService<'_> {
             .collect::<VecDeque<_>>();
         let thinking_notes = thinking_notes
             .into_iter()
-            .map(|t| JournalVisibleWithTags {
+            .map(|t| JournalVisible {
                 diary: None,
                 reading_note: None,
                 thinking_note: Some(ThinkingNoteVisibleWithTags {
@@ -438,11 +430,11 @@ fn sort_map_into_tags_visible(
 }
 
 fn merge_sort_journals(
-    mut diaries: VecDeque<JournalVisibleWithTags>,
-    mut reading_notes: VecDeque<JournalVisibleWithTags>,
-    mut thinking_notes: VecDeque<JournalVisibleWithTags>,
+    mut diaries: VecDeque<JournalVisible>,
+    mut reading_notes: VecDeque<JournalVisible>,
+    mut thinking_notes: VecDeque<JournalVisible>,
     total_count: usize,
-) -> Vec<JournalVisibleWithTags> {
+) -> Vec<JournalVisible> {
     let mut res = vec![];
 
     let mut first_thinking_note_is_unresolved = thinking_notes
@@ -485,9 +477,9 @@ fn merge_sort_journals(
 }
 
 fn get_newer<'a>(
-    a: &'a mut VecDeque<JournalVisibleWithTags>,
-    b: &'a mut VecDeque<JournalVisibleWithTags>,
-) -> &'a mut VecDeque<JournalVisibleWithTags> {
+    a: &'a mut VecDeque<JournalVisible>,
+    b: &'a mut VecDeque<JournalVisible>,
+) -> &'a mut VecDeque<JournalVisible> {
     if a.front().unwrap().sort_key >= b.front().unwrap().sort_key {
         a
     } else {

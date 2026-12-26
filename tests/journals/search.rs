@@ -12,7 +12,7 @@ use crate::{
     utils::{init_app, Connections},
 };
 use common::factory::{self, create_tags, DiaryFactory, ReadingNoteFactory, TagParam, ThinkingNoteFactory};
-use use_cases::journal::types::{JournalSearchRequest, JournalVisibleWithTags};
+use use_cases::journal::types::{JournalSearchRequest, JournalVisible};
 
 const URI: &str = "/api/journals/search";
 fn get_client() -> TestRequest {
@@ -63,7 +63,7 @@ async fn texts_should_be_space_separated_and_condition() -> Result<(), DbErr> {
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::OK);
 
-    let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
+    let body: Vec<JournalVisible> = test::read_body_json(resp).await;
     let expected = vec![
         hit_3.into_journal(vec![]),
         hit_2.into_journal(vec![]),
@@ -137,7 +137,7 @@ async fn tags_should_be_or_condition() -> Result<(), DbErr> {
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::OK);
 
-    let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
+    let body: Vec<JournalVisible> = test::read_body_json(resp).await;
     let expected = vec![
         hit_diary_1.into_journal(vec![tag_1.into_tag_visible(tag_1.name.clone().unwrap())]),
         hit_diary_0.into_journal(vec![tag_0.into_tag_visible(tag_0.name.clone().unwrap())]),
@@ -213,7 +213,7 @@ async fn text_and_tag_combination_should_be_and_condition() -> Result<(), DbErr>
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::OK);
 
-    let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
+    let body: Vec<JournalVisible> = test::read_body_json(resp).await;
     let expected = vec![
         hit_diary.into_journal(vec![(&tag).into_tag_visible(tag.name.clone().unwrap())]),
         hit_reading_note.into_journal(vec![(&tag).into_tag_visible(tag.name.clone().unwrap())]),
@@ -269,7 +269,7 @@ async fn all_linked_tags_other_than_queried_should_be_returned() -> Result<(), D
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::OK);
 
-    let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
+    let body: Vec<JournalVisible> = test::read_body_json(resp).await;
     let expected = vec![
         diary.into_journal(vec![
             tag_0.into_tag_visible(tag_0.name.clone().unwrap()),
