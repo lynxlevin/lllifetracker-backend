@@ -3,7 +3,7 @@ use db_adapters::{
     ambition_adapter::{AmbitionAdapter, AmbitionFilter, AmbitionOrder, AmbitionQuery},
     Order::Asc,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[tracing::instrument(
     fields(
@@ -12,7 +12,7 @@ use entities::user as user_entity;
     skip_all
 )]
 pub async fn list_ambitions<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     ambition_adapter: AmbitionAdapter<'a>,
 ) -> Result<Vec<AmbitionVisible>, UseCaseError> {
     match ambition_adapter
@@ -23,8 +23,15 @@ pub async fn list_ambitions<'a>(
         .await
     {
         Ok(ambitions) => Ok(ambitions
-            .iter()
-            .map(|ambition| AmbitionVisible::from(ambition))
+            .into_iter()
+            .map(|ambition| AmbitionVisible {
+                id: ambition.id,
+                name: ambition.name,
+                description: ambition.description,
+                archived: ambition.archived,
+                created_at: ambition.created_at,
+                updated_at: ambition.updated_at,
+            })
             .collect::<Vec<_>>()),
         Err(e) => Err(UseCaseError::InternalServerError(format!("{:?}", e))),
     }

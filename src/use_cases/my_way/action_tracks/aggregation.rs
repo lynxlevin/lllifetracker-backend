@@ -5,7 +5,7 @@ use chrono::{Datelike, NaiveDate};
 use domain_services::action_track_service::{
     ActionTrackAggregateParams, ActionTrackService, ActionTrackServiceError, ActionTrackServiceQuery,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -31,7 +31,7 @@ impl From<ActionTrackServiceError> for AggregateActionTracksError {
     skip_all
 )]
 pub async fn aggregate_action_tracks<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ActionTrackAggregationQuery,
     action_track_service: ActionTrackService<'a>,
 ) -> Result<ActionTrackAggregateResponse, AggregateActionTracksError> {

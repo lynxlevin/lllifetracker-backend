@@ -3,7 +3,7 @@ use sea_orm::{ActiveModelTrait, DbErr, EntityTrait};
 use use_cases::my_way::direction_categories::types::{DirectionCategoryUpdateRequest, DirectionCategoryVisible};
 use uuid::Uuid;
 
-use crate::utils::Connections;
+use crate::{direction_categories::helpers::IntoDirectionCategoryResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory;
@@ -36,7 +36,7 @@ async fn happy_path() -> Result<(), DbErr> {
         .unwrap();
     assert_eq!(category_in_db.user_id, user.id);
     assert_eq!(category_in_db.ordering, None);
-    assert_eq!(DirectionCategoryVisible::from(category_in_db), res);
+    assert_eq!(category_in_db.into_direction_category_visible(), res);
 
     Ok(())
 }

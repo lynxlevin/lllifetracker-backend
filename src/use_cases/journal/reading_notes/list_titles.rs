@@ -1,8 +1,8 @@
+use db_adapters::user_adapter::Model as UserModel;
 use domain_services::{
     reading_note_service::{ReadingNoteService, ReadingNoteServiceError, ReadingNoteServiceQuery},
     Db,
 };
-use entities::user as user_entity;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -25,7 +25,7 @@ impl From<ReadingNoteServiceError> for ListReadingNoteTitlesError {
     skip_all
 )]
 pub async fn list_reading_note_titles<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     db: &Db,
 ) -> Result<Vec<String>, ListReadingNoteTitlesError> {
     let reading_note_service = ReadingNoteService::init(db);

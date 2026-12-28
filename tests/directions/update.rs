@@ -3,7 +3,7 @@ use sea_orm::{ActiveModelTrait, DbErr, EntityTrait};
 use use_cases::my_way::directions::types::{DirectionUpdateRequest, DirectionVisible};
 use uuid::Uuid;
 
-use crate::utils::Connections;
+use crate::{directions::helpers::IntoDirectionResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory;
@@ -44,7 +44,7 @@ async fn happy_path() -> Result<(), DbErr> {
     assert_eq!(direction_in_db.category_id, Some(category.id));
 
     let res: DirectionVisible = test::read_body_json(res).await;
-    assert_eq!(DirectionVisible::from(direction_in_db), res);
+    assert_eq!(direction_in_db.into_direction_visible(), res);
 
     Ok(())
 }
@@ -90,7 +90,7 @@ async fn no_category_cases() -> Result<(), DbErr> {
         assert_eq!(direction_in_db.ordering, direction.ordering);
         assert_eq!(direction_in_db.category_id, None);
 
-        assert_eq!(DirectionVisible::from(direction_in_db), res);
+        assert_eq!(direction_in_db.into_direction_visible(), res);
     }
 
     Ok(())

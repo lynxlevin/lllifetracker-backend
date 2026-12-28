@@ -8,7 +8,7 @@ use db_adapters::direction_category_adapter::{
     DirectionCategoryAdapter, DirectionCategoryFilter, DirectionCategoryMutation, DirectionCategoryQuery,
     UpdateDirectionCategoryParams,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[tracing::instrument(
     fields(
@@ -19,7 +19,7 @@ use entities::user as user_entity;
     skip_all
 )]
 pub async fn update_direction_category<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: DirectionCategoryUpdateRequest,
     category_id: Uuid,
     category_adapter: DirectionCategoryAdapter<'a>,
@@ -35,6 +35,6 @@ pub async fn update_direction_category<'a>(
     category_adapter
         .update(category, UpdateDirectionCategoryParams { name: params.name.clone() })
         .await
-        .map(|category| DirectionCategoryVisible::from(category))
+        .map(|category| DirectionCategoryVisible { id: category.id, name: category.name })
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
 }

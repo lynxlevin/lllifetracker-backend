@@ -3,7 +3,7 @@ use chrono::DateTime;
 use sea_orm::{ActiveModelTrait, DbErr, EntityTrait};
 use use_cases::my_way::actions::types::ActionVisible;
 
-use crate::utils::Connections;
+use crate::{actions::helpers::IntoActionResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, ActionTrackFactory, UserFactory};
@@ -36,7 +36,7 @@ async fn happy_path() -> Result<(), DbErr> {
     assert_eq!(action_in_db.memo, action.memo);
 
     let res: ActionVisible = test::read_body_json(res).await;
-    assert_eq!(ActionVisible::from(action_in_db), res);
+    assert_eq!(action_in_db.into_action_visible(), res);
 
     Ok(())
 }

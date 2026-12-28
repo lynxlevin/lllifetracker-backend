@@ -1,7 +1,7 @@
 use domain_services::action_goal_service::{
     ActionGoalDiscontinueParams, ActionGoalService, ActionGoalServiceError, ActionGoalServiceMutation,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -26,7 +26,7 @@ impl From<ActionGoalServiceError> for RemoveActionGoalError {
     skip_all
 )]
 pub async fn remove_action_goal<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     action_id: Uuid,
     action_goal_service: ActionGoalService<'a>,
 ) -> Result<(), RemoveActionGoalError> {

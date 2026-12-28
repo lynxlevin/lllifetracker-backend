@@ -3,10 +3,8 @@ use sea_orm::{DbConn, TransactionError};
 use thiserror::Error;
 
 mod diary_mutation;
-mod diary_query;
 
 pub use diary_mutation::*;
-pub use diary_query::*;
 
 #[derive(Debug, Error)]
 pub enum DiaryServiceError {

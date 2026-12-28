@@ -3,19 +3,16 @@ use actix_web::{
     test::{self, TestRequest},
     HttpMessage,
 };
+use chrono::Utc;
 use sea_orm::{ActiveModelTrait, DbErr};
 
-use crate::utils::{init_app, Connections};
-use common::factory::{self, create_tags, DiaryFactory, ReadingNoteFactory, TagParam, ThinkingNoteFactory};
-use use_cases::{
-    journal::{
-        diaries::types::DiaryVisibleWithTags,
-        reading_notes::types::ReadingNoteVisibleWithTags,
-        thinking_notes::types::ThinkingNoteVisibleWithTags,
-        types::{JournalSearchRequest, JournalVisibleWithTags},
-    },
-    tags::types::TagVisible,
+use crate::{
+    journals::helpers::IntoJournalResponse,
+    tags::helpers::IntoTagResponse,
+    utils::{init_app, Connections},
 };
+use common::factory::{self, create_tags, DiaryFactory, ReadingNoteFactory, TagParam, ThinkingNoteFactory};
+use use_cases::journal::types::{JournalSearchRequest, JournalVisible};
 
 const URI: &str = "/api/journals/search";
 fn get_client() -> TestRequest {
@@ -66,13 +63,13 @@ async fn texts_should_be_space_separated_and_condition() -> Result<(), DbErr> {
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::OK);
 
-    let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
+    let body: Vec<JournalVisible> = test::read_body_json(resp).await;
     let expected = vec![
-        JournalVisibleWithTags::from(DiaryVisibleWithTags::from((hit_3, vec![]))),
-        JournalVisibleWithTags::from(DiaryVisibleWithTags::from((hit_2, vec![]))),
-        JournalVisibleWithTags::from(DiaryVisibleWithTags::from((hit_1, vec![]))),
-        JournalVisibleWithTags::from(DiaryVisibleWithTags::from((hit_0, vec![]))),
-        JournalVisibleWithTags::from(ReadingNoteVisibleWithTags::from((hit_4, vec![]))),
+        hit_3.into_journal(vec![]),
+        hit_2.into_journal(vec![]),
+        hit_1.into_journal(vec![]),
+        hit_0.into_journal(vec![]),
+        hit_4.into_journal(vec![]),
     ];
 
     assert_eq!(body.len(), expected.len());
@@ -115,11 +112,20 @@ async fn tags_should_be_or_condition() -> Result<(), DbErr> {
     let no_hit_reading_note = factory::reading_note(user.id).insert(&db.db).await?;
     factory::link_reading_note_tag(&db, no_hit_reading_note.id, tags.get("_no_hit_tag").unwrap().id).await?;
 
-    let hit_thinking_note_0 = factory::thinking_note(user.id).insert(&db.db).await?;
+    let hit_thinking_note_0 = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
+        .insert(&db.db)
+        .await?;
     factory::link_thinking_note_tag(&db, hit_thinking_note_0.id, tag_0.id).await?;
-    let hit_thinking_note_1 = factory::thinking_note(user.id).insert(&db.db).await?;
+    let hit_thinking_note_1 = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
+        .insert(&db.db)
+        .await?;
     factory::link_thinking_note_tag(&db, hit_thinking_note_1.id, tag_1.id).await?;
-    let no_hit_thinking_note = factory::thinking_note(user.id).insert(&db.db).await?;
+    let no_hit_thinking_note = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
+        .insert(&db.db)
+        .await?;
     factory::link_thinking_note_tag(&db, no_hit_thinking_note.id, tags.get("_no_hit_tag").unwrap().id).await?;
 
     let req = get_client()
@@ -131,32 +137,14 @@ async fn tags_should_be_or_condition() -> Result<(), DbErr> {
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::OK);
 
-    let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
+    let body: Vec<JournalVisible> = test::read_body_json(resp).await;
     let expected = vec![
-        JournalVisibleWithTags::from(DiaryVisibleWithTags::from((
-            hit_diary_1,
-            vec![TagVisible::from((tag_1, tag_1.name.clone().unwrap()))],
-        ))),
-        JournalVisibleWithTags::from(DiaryVisibleWithTags::from((
-            hit_diary_0,
-            vec![TagVisible::from((tag_0, tag_0.name.clone().unwrap()))],
-        ))),
-        JournalVisibleWithTags::from(ReadingNoteVisibleWithTags::from((
-            hit_reading_note_1,
-            vec![TagVisible::from((tag_1, tag_1.name.clone().unwrap()))],
-        ))),
-        JournalVisibleWithTags::from(ReadingNoteVisibleWithTags::from((
-            hit_reading_note_0,
-            vec![TagVisible::from((tag_0, tag_0.name.clone().unwrap()))],
-        ))),
-        JournalVisibleWithTags::from(ThinkingNoteVisibleWithTags::from((
-            hit_thinking_note_1,
-            vec![TagVisible::from((tag_1, tag_1.name.clone().unwrap()))],
-        ))),
-        JournalVisibleWithTags::from(ThinkingNoteVisibleWithTags::from((
-            hit_thinking_note_0,
-            vec![TagVisible::from((tag_0, tag_0.name.clone().unwrap()))],
-        ))),
+        hit_diary_1.into_journal(vec![tag_1.into_tag_visible(tag_1.name.clone().unwrap())]),
+        hit_diary_0.into_journal(vec![tag_0.into_tag_visible(tag_0.name.clone().unwrap())]),
+        hit_reading_note_1.into_journal(vec![tag_1.into_tag_visible(tag_1.name.clone().unwrap())]),
+        hit_reading_note_0.into_journal(vec![tag_0.into_tag_visible(tag_0.name.clone().unwrap())]),
+        hit_thinking_note_1.into_journal(vec![tag_1.into_tag_visible(tag_1.name.clone().unwrap())]),
+        hit_thinking_note_0.into_journal(vec![tag_0.into_tag_visible(tag_0.name.clone().unwrap())]),
     ];
 
     assert_eq!(body.len(), expected.len());
@@ -200,15 +188,20 @@ async fn text_and_tag_combination_should_be_and_condition() -> Result<(), DbErr>
     factory::link_reading_note_tag(&db, no_hit_tag_only_reading_note.id, tag.id).await?;
 
     let hit_thinking_note = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
         .question(Some(search_text.to_string()))
         .insert(&db.db)
         .await?;
     factory::link_thinking_note_tag(&db, hit_thinking_note.id, tag.id).await?;
     let _no_hit_text_only_thinking_note = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
         .question(Some(search_text.to_string()))
         .insert(&db.db)
         .await?;
-    let no_hit_tag_only_thinking_note = factory::thinking_note(user.id).insert(&db.db).await?;
+    let no_hit_tag_only_thinking_note = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
+        .insert(&db.db)
+        .await?;
     factory::link_thinking_note_tag(&db, no_hit_tag_only_thinking_note.id, tag.id).await?;
 
     let req = get_client()
@@ -220,20 +213,11 @@ async fn text_and_tag_combination_should_be_and_condition() -> Result<(), DbErr>
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::OK);
 
-    let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
+    let body: Vec<JournalVisible> = test::read_body_json(resp).await;
     let expected = vec![
-        JournalVisibleWithTags::from(DiaryVisibleWithTags::from((
-            hit_diary,
-            vec![TagVisible::from((&tag, tag.name.clone().unwrap()))],
-        ))),
-        JournalVisibleWithTags::from(ReadingNoteVisibleWithTags::from((
-            hit_reading_note,
-            vec![TagVisible::from((&tag, tag.name.clone().unwrap()))],
-        ))),
-        JournalVisibleWithTags::from(ThinkingNoteVisibleWithTags::from((
-            hit_thinking_note,
-            vec![TagVisible::from((&tag, tag.name.clone().unwrap()))],
-        ))),
+        hit_diary.into_journal(vec![(&tag).into_tag_visible(tag.name.clone().unwrap())]),
+        hit_reading_note.into_journal(vec![(&tag).into_tag_visible(tag.name.clone().unwrap())]),
+        hit_thinking_note.into_journal(vec![(&tag).into_tag_visible(tag.name.clone().unwrap())]),
     ];
 
     assert_eq!(body.len(), expected.len());
@@ -269,7 +253,10 @@ async fn all_linked_tags_other_than_queried_should_be_returned() -> Result<(), D
     factory::link_reading_note_tag(&db, reading_note.id, tag_0.id).await?;
     factory::link_reading_note_tag(&db, reading_note.id, tag_1.id).await?;
 
-    let thinking_note = factory::thinking_note(user.id).insert(&db.db).await?;
+    let thinking_note = factory::thinking_note(user.id)
+        .resolved_at(Some(Utc::now().into()))
+        .insert(&db.db)
+        .await?;
     factory::link_thinking_note_tag(&db, thinking_note.id, tag_0.id).await?;
     factory::link_thinking_note_tag(&db, thinking_note.id, tag_1.id).await?;
 
@@ -282,29 +269,20 @@ async fn all_linked_tags_other_than_queried_should_be_returned() -> Result<(), D
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), http::StatusCode::OK);
 
-    let body: Vec<JournalVisibleWithTags> = test::read_body_json(resp).await;
+    let body: Vec<JournalVisible> = test::read_body_json(resp).await;
     let expected = vec![
-        JournalVisibleWithTags::from(DiaryVisibleWithTags::from((
-            diary,
-            vec![
-                TagVisible::from((tag_0, tag_0.name.clone().unwrap())),
-                TagVisible::from((tag_1, tag_1.name.clone().unwrap())),
-            ],
-        ))),
-        JournalVisibleWithTags::from(ReadingNoteVisibleWithTags::from((
-            reading_note,
-            vec![
-                TagVisible::from((tag_0, tag_0.name.clone().unwrap())),
-                TagVisible::from((tag_1, tag_1.name.clone().unwrap())),
-            ],
-        ))),
-        JournalVisibleWithTags::from(ThinkingNoteVisibleWithTags::from((
-            thinking_note,
-            vec![
-                TagVisible::from((tag_0, tag_0.name.clone().unwrap())),
-                TagVisible::from((tag_1, tag_1.name.clone().unwrap())),
-            ],
-        ))),
+        diary.into_journal(vec![
+            tag_0.into_tag_visible(tag_0.name.clone().unwrap()),
+            tag_1.into_tag_visible(tag_1.name.clone().unwrap()),
+        ]),
+        reading_note.into_journal(vec![
+            tag_0.into_tag_visible(tag_0.name.clone().unwrap()),
+            tag_1.into_tag_visible(tag_1.name.clone().unwrap()),
+        ]),
+        thinking_note.into_journal(vec![
+            tag_0.into_tag_visible(tag_0.name.clone().unwrap()),
+            tag_1.into_tag_visible(tag_1.name.clone().unwrap()),
+        ]),
     ];
 
     assert_eq!(body.len(), expected.len());

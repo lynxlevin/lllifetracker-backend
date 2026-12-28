@@ -9,7 +9,7 @@ use sea_orm::{
 use use_cases::journal::diaries::types::{DiaryUpdateRequest, DiaryVisible};
 use uuid::Uuid;
 
-use crate::utils::Connections;
+use crate::{diaries::helpers::IntoDiaryResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
@@ -51,7 +51,7 @@ async fn happy_path() -> Result<(), DbErr> {
 
     let diary_in_db = diary::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
     assert_eq!(diary_in_db.user_id, user.id);
-    assert_eq!(DiaryVisible::from(diary_in_db), res);
+    assert_eq!(diary_in_db.into_diary_visible(), res);
 
     let linked_tag_ids: Vec<uuid::Uuid> = diaries_tags::Entity::find()
         .column_as(diaries_tags::Column::TagId, QueryAs::TagId)
@@ -125,7 +125,7 @@ async fn ignore_unrelated_tag_ids() -> Result<(), DbErr> {
 
     let diary_in_db = diary::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
     assert_eq!(diary_in_db.user_id, user.id);
-    assert_eq!(DiaryVisible::from(diary_in_db), res);
+    assert_eq!(diary_in_db.into_diary_visible(), res);
 
     let linked_tag_ids: Vec<uuid::Uuid> = diaries_tags::Entity::find()
         .column_as(diaries_tags::Column::TagId, QueryAs::TagId)

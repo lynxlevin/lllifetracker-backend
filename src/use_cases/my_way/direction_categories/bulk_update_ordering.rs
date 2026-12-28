@@ -2,7 +2,7 @@ use crate::{my_way::direction_categories::types::DirectionCategoryBulkUpdateOrde
 use db_adapters::direction_category_adapter::{
     DirectionCategoryAdapter, DirectionCategoryFilter, DirectionCategoryMutation, DirectionCategoryQuery,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 /// Fuzzy Ordering Design Decision
 /// Ordering doesn’t need to be correctly serialized in the backend
@@ -24,7 +24,7 @@ use entities::user as user_entity;
     skip_all
 )]
 pub async fn bulk_update_direction_category_ordering<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: DirectionCategoryBulkUpdateOrderingRequest,
     category_adapter: DirectionCategoryAdapter<'a>,
 ) -> Result<(), UseCaseError> {

@@ -2,7 +2,7 @@ use domain_services::{
     thinking_note_service::{ThinkingNoteService, ThinkingNoteServiceError, ThinkingNoteServiceMutation},
     Db,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -27,7 +27,7 @@ impl From<ThinkingNoteServiceError> for DeleteThinkingNoteError {
     skip_all
 )]
 pub async fn delete_thinking_note<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     thinking_note_id: Uuid,
     db: &Db,
 ) -> Result<(), DeleteThinkingNoteError> {

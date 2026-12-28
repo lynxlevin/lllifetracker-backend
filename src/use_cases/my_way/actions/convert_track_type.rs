@@ -5,7 +5,7 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use crate::my_way::actions::types::{ActionTrackTypeConversionRequest, ActionVisible};
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[derive(Debug, Error)]
 pub enum ConvertTrackTypeActionError {
@@ -32,7 +32,7 @@ impl From<ActionServiceError> for ConvertTrackTypeActionError {
     skip_all
 )]
 pub async fn convert_action_track_type<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ActionTrackTypeConversionRequest,
     action_id: Uuid,
     action_service: ActionService<'a>,
@@ -41,5 +41,15 @@ pub async fn convert_action_track_type<'a>(
         .convert_track_type(ActionConvertTrackTypeParams { user, action_id, track_type: params.track_type })
         .await?;
 
-    Ok(ActionVisible::from(action))
+    Ok(ActionVisible {
+        id: action.id,
+        name: action.name,
+        discipline: action.discipline,
+        memo: action.memo,
+        color: action.color,
+        track_type: action.track_type,
+        archived: action.archived,
+        created_at: action.created_at,
+        updated_at: action.updated_at,
+    })
 }

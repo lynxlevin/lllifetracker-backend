@@ -5,7 +5,7 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use crate::my_way::actions::types::ActionVisible;
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[derive(Debug, Error)]
 pub enum ArchiveActionError {
@@ -31,11 +31,21 @@ impl From<ActionServiceError> for ArchiveActionError {
     skip_all
 )]
 pub async fn archive_action<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     action_id: Uuid,
     action_service: ActionService<'a>,
 ) -> Result<ActionVisible, ArchiveActionError> {
     let action = action_service.archive(ActionArchiveParams { user, action_id }).await?;
 
-    Ok(ActionVisible::from(action))
+    Ok(ActionVisible {
+        id: action.id,
+        name: action.name,
+        discipline: action.discipline,
+        memo: action.memo,
+        color: action.color,
+        track_type: action.track_type,
+        archived: action.archived,
+        created_at: action.created_at,
+        updated_at: action.updated_at,
+    })
 }

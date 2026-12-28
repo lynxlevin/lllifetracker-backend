@@ -1,8 +1,8 @@
+use db_adapters::user_adapter::Model as UserModel;
 use domain_services::{
     reading_note_service::{ReadingNoteService, ReadingNoteServiceError, ReadingNoteServiceMutation},
     Db,
 };
-use entities::user as user_entity;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -27,7 +27,7 @@ impl From<ReadingNoteServiceError> for DeleteReadingNoteError {
     skip_all
 )]
 pub async fn delete_reading_note<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     reading_note_id: Uuid,
     db: &Db,
 ) -> Result<(), DeleteReadingNoteError> {

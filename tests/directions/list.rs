@@ -2,7 +2,7 @@ use actix_web::{http, test, HttpMessage};
 use sea_orm::{ActiveModelTrait, DbErr};
 use use_cases::my_way::directions::types::DirectionVisible;
 
-use crate::utils::Connections;
+use crate::{directions::helpers::IntoDirectionResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
@@ -33,9 +33,9 @@ async fn happy_path() -> Result<(), DbErr> {
 
     let body: Vec<DirectionVisible> = test::read_body_json(resp).await;
     let expected = vec![
-        DirectionVisible::from(direction_0),
-        DirectionVisible::from(direction_1),
-        DirectionVisible::from(archived_direction),
+        direction_0.into_direction_visible(),
+        direction_1.into_direction_visible(),
+        archived_direction.into_direction_visible(),
     ];
 
     assert_eq!(body.len(), expected.len());
@@ -115,10 +115,10 @@ async fn ordering_with_category() -> Result<(), DbErr> {
 
     let body: Vec<DirectionVisible> = test::read_body_json(resp).await;
     let expected = vec![
-        DirectionVisible::from(direction_1),
-        DirectionVisible::from(new_direction),
-        DirectionVisible::from(direction_0),
-        DirectionVisible::from(direction_2),
+        direction_1.into_direction_visible(),
+        new_direction.into_direction_visible(),
+        direction_0.into_direction_visible(),
+        direction_2.into_direction_visible(),
     ];
 
     assert_eq!(body.len(), expected.len());

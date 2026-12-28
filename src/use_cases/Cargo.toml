@@ -10,11 +10,8 @@ path = "lib.rs"
 [dependencies]
 db_adapters = { path = "../db_adapters" }
 domain_services = { path = "../domain_services" }
-entities = { path = "../entities" }
 
 chrono.workspace = true
-futures.workspace = true
-sea-orm.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

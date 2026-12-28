@@ -4,7 +4,7 @@ use entities::{action::ActionTrackType, action_track};
 use sea_orm::{ActiveModelTrait, DbErr, EntityTrait};
 use use_cases::my_way::action_tracks::types::{ActionTrackCreateRequest, ActionTrackVisible};
 
-use crate::utils::Connections;
+use crate::{action_tracks::helpers::IntoActionTrackResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
@@ -34,7 +34,7 @@ async fn happy_path_time_span_type() -> Result<(), DbErr> {
 
     let action_track_in_db = action_track::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
     assert_eq!(action_track_in_db.user_id, user.id);
-    assert_eq!(ActionTrackVisible::from(action_track_in_db), res);
+    assert_eq!(action_track_in_db.into_action_track_visible(), res);
 
     Ok(())
 }
@@ -67,7 +67,7 @@ async fn happy_path_count_type() -> Result<(), DbErr> {
 
     let action_track_in_db = action_track::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
     assert_eq!(action_track_in_db.user_id, user.id);
-    assert_eq!(ActionTrackVisible::from(action_track_in_db), res);
+    assert_eq!(action_track_in_db.into_action_track_visible(), res);
 
     Ok(())
 }

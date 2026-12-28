@@ -6,7 +6,7 @@ use db_adapters::direction_category_adapter::{
     CreateDirectionCategoryParams, DirectionCategoryAdapter, DirectionCategoryFilter, DirectionCategoryMutation,
     DirectionCategoryQuery,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[tracing::instrument(
     fields(
@@ -16,7 +16,7 @@ use entities::user as user_entity;
     skip_all
 )]
 pub async fn create_direction_category<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: DirectionCategoryCreateRequest,
     category_adapter: DirectionCategoryAdapter<'a>,
 ) -> Result<DirectionCategoryVisible, UseCaseError> {
@@ -38,6 +38,6 @@ pub async fn create_direction_category<'a>(
             user_id: user.id,
         })
         .await
-        .map(|category| DirectionCategoryVisible::from(category))
+        .map(|category| DirectionCategoryVisible { id: category.id, name: category.name })
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
 }

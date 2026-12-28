@@ -2,7 +2,7 @@ use db_adapters::{
     tag_adapter::{TagAdapter, TagFilter, TagJoin, TagOrder, TagQuery},
     Order::Asc,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 use crate::{tags::types::TagVisible, UseCaseError};
 
@@ -13,7 +13,7 @@ use crate::{tags::types::TagVisible, UseCaseError};
     skip_all
 )]
 pub async fn list_tags<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     tag_adapter: TagAdapter<'a>,
 ) -> Result<Vec<TagVisible>, UseCaseError> {
     let mut tags = tag_adapter
@@ -27,7 +27,16 @@ pub async fn list_tags<'a>(
         .order_by_created_at(Asc)
         .get_all_tags()
         .await
-        .map(|tags| tags.into_iter().map(|tag| TagVisible::from(tag)).collect::<Vec<_>>())
+        .map(|tags| {
+            tags.into_iter()
+                .map(|tag| TagVisible {
+                    id: tag.id,
+                    name: tag.name,
+                    r#type: tag.r#type,
+                    created_at: tag.created_at,
+                })
+                .collect::<Vec<_>>()
+        })
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?;
     tags.sort_by_key(|tag| tag.r#type);
     Ok(tags)

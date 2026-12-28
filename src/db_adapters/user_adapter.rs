@@ -7,7 +7,8 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use entities::user::{ActiveModel, Column, Entity, Model, TimezoneEnum};
+use entities::user::{ActiveModel, Column, Entity};
+pub use entities::user::{Model, TimezoneEnum};
 
 #[derive(Clone)]
 pub struct UserAdapter<'a> {

@@ -2,7 +2,7 @@ use crate::my_way::actions::types::{ActionCreateRequest, ActionVisible};
 use domain_services::action_service::{
     ActionCreateParams, ActionService, ActionServiceError, ActionServiceMutation,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -29,7 +29,7 @@ impl From<ActionServiceError> for CreateActionError {
     skip_all
 )]
 pub async fn create_action<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ActionCreateRequest,
     action_service: ActionService<'a>,
 ) -> Result<ActionVisible, CreateActionError> {
@@ -44,5 +44,15 @@ pub async fn create_action<'a>(
         })
         .await?;
 
-    Ok(ActionVisible::from(action))
+    Ok(ActionVisible {
+        id: action.id,
+        name: action.name,
+        discipline: action.discipline,
+        memo: action.memo,
+        color: action.color,
+        track_type: action.track_type,
+        archived: action.archived,
+        created_at: action.created_at,
+        updated_at: action.updated_at,
+    })
 }

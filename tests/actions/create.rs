@@ -2,7 +2,7 @@ use actix_web::{http, test, HttpMessage};
 use sea_orm::{ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter};
 use use_cases::my_way::actions::types::{ActionCreateRequest, ActionVisible};
 
-use crate::utils::Connections;
+use crate::{actions::helpers::IntoActionResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory;
@@ -47,7 +47,7 @@ async fn happy_path() -> Result<(), DbErr> {
     assert_eq!(action_in_db.track_type, ActionTrackType::Count);
     assert_eq!(action_in_db.memo, Some(memo));
 
-    assert_eq!(ActionVisible::from(action_in_db), res);
+    assert_eq!(action_in_db.into_action_visible(), res);
 
     let tag_in_db = tag::Entity::find()
         .filter(tag::Column::UserId.eq(user.id))

@@ -10,7 +10,7 @@ use sea_orm::{
 use use_cases::journal::thinking_notes::types::{ThinkingNoteUpdateRequest, ThinkingNoteVisible};
 use uuid::Uuid;
 
-use crate::utils::Connections;
+use crate::{thinking_notes::helpers::IntoThinkingNoteResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
@@ -61,7 +61,7 @@ async fn happy_path() -> Result<(), DbErr> {
 
     let thinking_note_in_db = thinking_note::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
     assert_eq!(thinking_note_in_db.user_id, user.id);
-    assert_eq!(ThinkingNoteVisible::from(thinking_note_in_db), res);
+    assert_eq!(thinking_note_in_db.into_thinking_note_visible(), res);
 
     let linked_tag_ids: Vec<uuid::Uuid> = thinking_note_tags::Entity::find()
         .column_as(thinking_note_tags::Column::TagId, QueryAs::TagId)
@@ -130,7 +130,7 @@ async fn ignore_unrelated_tag_ids() -> Result<(), DbErr> {
 
     let thinking_note_in_db = thinking_note::Entity::find_by_id(res.id).one(&db.db).await?.unwrap();
     assert_eq!(thinking_note_in_db.user_id, user.id);
-    assert_eq!(ThinkingNoteVisible::from(thinking_note_in_db), res);
+    assert_eq!(thinking_note_in_db.into_thinking_note_visible(), res);
 
     let linked_tag_ids: Vec<uuid::Uuid> = thinking_note_tags::Entity::find()
         .column_as(thinking_note_tags::Column::TagId, QueryAs::TagId)

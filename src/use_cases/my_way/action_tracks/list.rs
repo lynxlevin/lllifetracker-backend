@@ -2,7 +2,7 @@ use crate::my_way::action_tracks::types::{ActionTrackListQuery, ActionTrackVisib
 use domain_services::action_track_service::{
     ActionTrackListParams, ActionTrackService, ActionTrackServiceError, ActionTrackServiceQuery,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -26,7 +26,7 @@ impl From<ActionTrackServiceError> for ListActionTracksError {
     skip_all
 )]
 pub async fn list_action_tracks<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ActionTrackListQuery,
     action_track_service: ActionTrackService<'a>,
 ) -> Result<Vec<ActionTrackVisible>, ListActionTracksError> {
@@ -42,7 +42,13 @@ pub async fn list_action_tracks<'a>(
         .await?;
 
     Ok(action_tracks
-        .iter()
-        .map(|at| ActionTrackVisible::from(at))
+        .into_iter()
+        .map(|action_track| ActionTrackVisible {
+            id: action_track.id,
+            action_id: action_track.action_id,
+            started_at: action_track.started_at,
+            ended_at: action_track.ended_at,
+            duration: action_track.duration,
+        })
         .collect::<Vec<_>>())
 }

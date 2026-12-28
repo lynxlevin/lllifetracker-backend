@@ -4,7 +4,7 @@ use db_adapters::{
     },
     direction_category_adapter::{DirectionCategoryAdapter, DirectionCategoryFilter, DirectionCategoryQuery},
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use uuid::Uuid;
 
 use crate::{
@@ -23,7 +23,7 @@ use crate::{
     skip_all
 )]
 pub async fn update_direction<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: DirectionUpdateRequest,
     direction_id: Uuid,
     direction_adapter: DirectionAdapter<'a>,
@@ -59,6 +59,14 @@ pub async fn update_direction<'a>(
             },
         )
         .await
-        .map(|direction| DirectionVisible::from(direction))
+        .map(|direction| DirectionVisible {
+            id: direction.id,
+            name: direction.name,
+            description: direction.description,
+            category_id: direction.category_id,
+            archived: direction.archived,
+            created_at: direction.created_at,
+            updated_at: direction.updated_at,
+        })
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
 }

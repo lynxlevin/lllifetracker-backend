@@ -1,8 +1,9 @@
 use std::future::Future;
 
 use chrono::{DateTime, Duration, FixedOffset, Utc};
+pub use entities::action::ActionTrackType;
 use entities::{
-    action::{ActionTrackType, ActiveModel, Column, Entity, Model, DEFAULT_ACTION_COLOR},
+    action::{ActiveModel, Column, Entity, Model, DEFAULT_ACTION_COLOR},
     action_goal, action_track,
     tag::{self, TagType},
     user,

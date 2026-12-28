@@ -2,7 +2,7 @@ use crate::my_way::action_goals::types::{ActionGoalSetNewRequest, ActionGoalVisi
 use domain_services::action_goal_service::{
     ActionGoalService, ActionGoalServiceError, ActionGoalServiceMutation, ActionGoalSetNewParams,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -39,7 +39,7 @@ impl From<ActionGoalServiceError> for SetNewActionGoalError {
     skip_all
 )]
 pub async fn set_new_action_goal<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ActionGoalSetNewRequest,
     action_goal_service: ActionGoalService<'a>,
 ) -> Result<ActionGoalVisible, SetNewActionGoalError> {
@@ -52,5 +52,11 @@ pub async fn set_new_action_goal<'a>(
         })
         .await?;
 
-    Ok(ActionGoalVisible::from(action_goal))
+    Ok(ActionGoalVisible {
+        id: action_goal.id,
+        from_date: action_goal.from_date,
+        to_date: action_goal.to_date,
+        duration_seconds: action_goal.duration_seconds,
+        count: action_goal.count,
+    })
 }

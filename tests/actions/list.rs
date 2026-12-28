@@ -4,7 +4,7 @@ use entities::action::ActionTrackType;
 use sea_orm::{ActiveModelTrait, DbErr};
 use use_cases::my_way::actions::types::ActionVisibleWithGoal;
 
-use crate::utils::Connections;
+use crate::{actions::helpers::IntoActionResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
@@ -49,9 +49,9 @@ async fn happy_path() -> Result<(), DbErr> {
     let res: Vec<ActionVisibleWithGoal> = test::read_body_json(resp).await;
 
     let expected = vec![
-        ActionVisibleWithGoal::from(action_0).with_goal(Some(action_goal_0)),
-        ActionVisibleWithGoal::from(action_1).with_goal(Some(action_goal_1)),
-        ActionVisibleWithGoal::from(archived_action),
+        action_0.into_action_visible_with_goal(Some(action_goal_0)),
+        action_1.into_action_visible_with_goal(Some(action_goal_1)),
+        archived_action.into_action_visible_with_goal(None),
     ];
 
     assert_eq!(res.len(), expected.len());
@@ -99,7 +99,7 @@ mod list_with_goal {
 
         let res: Vec<ActionVisibleWithGoal> = test::read_body_json(resp).await;
 
-        let expected = vec![ActionVisibleWithGoal::from(action).with_goal(Some(active_action_goal))];
+        let expected = vec![action.into_action_visible_with_goal(Some(active_action_goal))];
 
         assert_eq!(res.len(), expected.len());
         assert_eq!(res[0], expected[0]);
@@ -131,8 +131,8 @@ mod list_with_goal {
         let res: Vec<ActionVisibleWithGoal> = test::read_body_json(resp).await;
 
         let expected = vec![
-            ActionVisibleWithGoal::from(action_with_no_goal),
-            ActionVisibleWithGoal::from(action_with_only_inactive_goal),
+            action_with_no_goal.into_action_visible_with_goal(None),
+            action_with_only_inactive_goal.into_action_visible_with_goal(None),
         ];
         dbg!(&res);
 

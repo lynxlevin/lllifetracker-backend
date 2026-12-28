@@ -3,10 +3,8 @@ use sea_orm::{DbConn, TransactionError};
 use thiserror::Error;
 
 mod thinking_note_mutation;
-mod thinking_note_query;
 
 pub use thinking_note_mutation::*;
-pub use thinking_note_query::*;
 
 #[derive(Debug, Error)]
 pub enum ThinkingNoteServiceError {

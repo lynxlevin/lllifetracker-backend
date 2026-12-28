@@ -1,10 +1,10 @@
+use db_adapters::user_adapter::Model as UserModel;
 use domain_services::{
     reading_note_service::{
         ReadingNoteCreateWithTagsParams, ReadingNoteService, ReadingNoteServiceError, ReadingNoteServiceMutation,
     },
     Db,
 };
-use entities::user as user_entity;
 use thiserror::Error;
 
 use crate::journal::reading_notes::types::{ReadingNoteCreateRequest, ReadingNoteVisible};
@@ -39,7 +39,7 @@ impl From<ReadingNoteServiceError> for CreateReadingNoteError {
     skip_all
 )]
 pub async fn create_reading_note<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ReadingNoteCreateRequest,
     db: &Db,
 ) -> Result<ReadingNoteVisible, CreateReadingNoteError> {
@@ -55,5 +55,13 @@ pub async fn create_reading_note<'a>(
         })
         .await?;
 
-    Ok(ReadingNoteVisible::from(reading_note))
+    Ok(ReadingNoteVisible {
+        id: reading_note.id,
+        title: reading_note.title,
+        page_number: reading_note.page_number,
+        text: reading_note.text,
+        date: reading_note.date,
+        created_at: reading_note.created_at,
+        updated_at: reading_note.updated_at,
+    })
 }

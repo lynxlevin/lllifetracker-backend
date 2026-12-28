@@ -3,7 +3,7 @@ use sea_orm::{ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter};
 use use_cases::my_way::directions::types::{DirectionCreateRequest, DirectionVisible};
 use uuid::Uuid;
 
-use crate::utils::Connections;
+use crate::{directions::helpers::IntoDirectionResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory;
@@ -42,7 +42,7 @@ async fn happy_path() -> Result<(), DbErr> {
     assert_eq!(direction_in_db.ordering, None);
     assert_eq!(direction_in_db.category_id, Some(category.id));
 
-    assert_eq!(DirectionVisible::from(direction_in_db), res);
+    assert_eq!(direction_in_db.into_direction_visible(), res);
 
     let tag_in_db = tag::Entity::find()
         .filter(tag::Column::AmbitionId.is_null())
@@ -92,7 +92,7 @@ async fn no_category_cases() -> Result<(), DbErr> {
         assert_eq!(direction_in_db.ordering, None);
         assert_eq!(direction_in_db.category_id, None);
 
-        assert_eq!(DirectionVisible::from(direction_in_db), res);
+        assert_eq!(direction_in_db.into_direction_visible(), res);
     }
 
     Ok(())

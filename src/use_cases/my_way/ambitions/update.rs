@@ -7,7 +7,7 @@ use crate::{
 use db_adapters::ambition_adapter::{
     AmbitionAdapter, AmbitionFilter, AmbitionMutation, AmbitionQuery, UpdateAmbitionParams,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[tracing::instrument(
     fields(
@@ -19,7 +19,7 @@ use entities::user as user_entity;
     skip_all
 )]
 pub async fn update_ambition<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: AmbitionUpdateRequest,
     ambition_id: Uuid,
     ambition_adapter: AmbitionAdapter<'a>,
@@ -40,6 +40,13 @@ pub async fn update_ambition<'a>(
             UpdateAmbitionParams { name: params.name.clone(), description: params.description.clone() },
         )
         .await
-        .map(|ambition| AmbitionVisible::from(ambition))
+        .map(|ambition| AmbitionVisible {
+            id: ambition.id,
+            name: ambition.name,
+            description: ambition.description,
+            archived: ambition.archived,
+            created_at: ambition.created_at,
+            updated_at: ambition.updated_at,
+        })
         .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
 }

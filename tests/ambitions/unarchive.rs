@@ -2,7 +2,7 @@ use actix_web::{http, test, HttpMessage};
 use sea_orm::{ActiveModelTrait, DbErr, EntityTrait};
 use use_cases::my_way::ambitions::types::AmbitionVisible;
 
-use crate::utils::Connections;
+use crate::{ambitions::helpers::IntoAmbitionResponse, utils::Connections};
 
 use super::super::utils::init_app;
 use common::factory::{self, *};
@@ -34,7 +34,7 @@ async fn happy_path() -> Result<(), DbErr> {
     assert_eq!(ambition_in_db.ordering, ambition.ordering);
 
     let res: AmbitionVisible = test::read_body_json(res).await;
-    assert_eq!(AmbitionVisible::from(ambition_in_db), res);
+    assert_eq!(ambition_in_db.into_ambition_visible(), res);
 
     Ok(())
 }

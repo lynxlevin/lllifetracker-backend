@@ -1,5 +1,7 @@
-use db_adapters::tag_adapter::{CreatePlainTagParams, TagAdapter, TagMutation};
-use entities::{tag::TagType, user as user_entity};
+use db_adapters::{
+    tag_adapter::{CreatePlainTagParams, TagAdapter, TagMutation, TagType},
+    user_adapter::Model as UserModel,
+};
 
 use crate::{
     tags::types::{TagCreateRequest, TagVisible},
@@ -14,7 +16,7 @@ use crate::{
     skip_all
 )]
 pub async fn create_plain_tag<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: TagCreateRequest,
     tag_adapter: TagAdapter<'a>,
 ) -> Result<TagVisible, UseCaseError> {

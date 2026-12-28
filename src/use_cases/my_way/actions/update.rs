@@ -5,7 +5,7 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use crate::my_way::actions::types::{ActionUpdateRequest, ActionVisible};
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 
 #[derive(Debug, Error)]
 pub enum UpdateActionError {
@@ -37,7 +37,7 @@ impl From<ActionServiceError> for UpdateActionError {
     skip_all
 )]
 pub async fn update_action<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: ActionUpdateRequest,
     action_id: Uuid,
     action_service: ActionService<'a>,
@@ -55,7 +55,17 @@ pub async fn update_action<'a>(
         })
         .await?;
 
-    Ok(ActionVisible::from(action))
+    Ok(ActionVisible {
+        id: action.id,
+        name: action.name,
+        discipline: action.discipline,
+        memo: action.memo,
+        color: action.color,
+        track_type: action.track_type,
+        archived: action.archived,
+        created_at: action.created_at,
+        updated_at: action.updated_at,
+    })
 }
 
 fn _parse_params(params: ActionUpdateRequest) -> Result<ActionUpdateRequest, UpdateActionError> {

@@ -1,5 +1,7 @@
-use db_adapters::tag_adapter::{TagAdapter, TagFilter, TagMutation, TagQuery, UpdatePlainTagParams};
-use entities::{tag::TagType, user as user_entity};
+use db_adapters::{
+    tag_adapter::{TagAdapter, TagFilter, TagMutation, TagQuery, TagType, UpdatePlainTagParams},
+    user_adapter::Model as UserModel,
+};
 use uuid::Uuid;
 
 use crate::{
@@ -16,7 +18,7 @@ use crate::{
     skip_all
 )]
 pub async fn update_plain_tag<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: TagUpdateRequest,
     tag_id: Uuid,
     tag_adapter: TagAdapter<'a>,

@@ -2,7 +2,7 @@ use domain_services::{
     diary_service::{DiaryCreateWithTagsParams, DiaryService, DiaryServiceError, DiaryServiceMutation},
     Db,
 };
-use entities::user as user_entity;
+use db_adapters::user_adapter::Model as UserModel;
 use thiserror::Error;
 
 use crate::journal::diaries::types::{DiaryCreateRequest, DiaryVisible};
@@ -30,7 +30,7 @@ impl From<DiaryServiceError> for CreateDiaryError {
     skip_all
 )]
 pub async fn create_diary<'a>(
-    user: user_entity::Model,
+    user: UserModel,
     params: DiaryCreateRequest,
     db: &Db,
 ) -> Result<DiaryVisible, CreateDiaryError> {
@@ -44,5 +44,5 @@ pub async fn create_diary<'a>(
         })
         .await?;
 
-    Ok(DiaryVisible::from(diary))
+    Ok(DiaryVisible { id: diary.id, text: diary.text, date: diary.date })
 }
