@@ -25,8 +25,6 @@ pub struct Model {
     #[sea_orm(has_many)]
     pub actions: HasMany<super::action::Entity>,
     #[sea_orm(has_many)]
-    pub action_goals: HasMany<super::action_goal::Entity>,
-    #[sea_orm(has_many)]
     pub action_tracks: HasMany<super::action_track::Entity>,
     #[sea_orm(has_many)]
     pub ambitions: HasMany<super::ambition::Entity>,

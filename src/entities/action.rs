@@ -26,8 +26,6 @@ pub struct Model {
     pub track_type: ActionTrackType,
     pub memo: Option<String>,
     #[sea_orm(has_many)]
-    pub action_goals: HasMany<super::action_goal::Entity>,
-    #[sea_orm(has_many)]
     pub action_tracks: HasMany<super::action_track::Entity>,
     #[sea_orm(has_one)]
     pub tag: HasOne<super::tag::Entity>,

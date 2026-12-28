@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 pub mod prelude;
 
 pub mod action;
-pub mod action_goal;
 pub mod action_track;
 pub mod ambition;
 pub mod diaries_tags;
@@ -23,4 +22,3 @@ pub enum JournalKind {
     ReadingNote,
     ThinkingNote,
 }
-

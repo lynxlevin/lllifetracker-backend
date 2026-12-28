@@ -6,9 +6,8 @@ use actix_session::{
 use actix_web::{cookie, web::scope, Scope};
 use common::settings::types::Settings;
 use web_adapters::{
-    action_goal_routes, action_routes, action_track_routes, ambition_routes, auth_routes, diary_routes,
-    direction_category_routes, direction_routes, journal_routes, reading_note_routes, tag_routes,
-    thinking_note_routes,
+    action_routes, action_track_routes, ambition_routes, auth_routes, diary_routes, direction_category_routes,
+    direction_routes, journal_routes, reading_note_routes, tag_routes, thinking_note_routes,
 };
 
 pub use request_logger::RequestLogger;
@@ -61,7 +60,6 @@ pub fn get_routes() -> Scope {
         .configure(journal_routes)
         .configure(diary_routes)
         .configure(direction_category_routes)
-        .configure(action_goal_routes)
         .configure(thinking_note_routes)
 }
 

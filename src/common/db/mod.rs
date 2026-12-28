@@ -29,7 +29,6 @@ pub async fn init_test_db(settings: &Settings) -> () {
         .execute_unprepared(
             "DROP TABLE IF EXISTS
             \"user\",
-            action_goal,
             action,
             action_track,
             ambition,
