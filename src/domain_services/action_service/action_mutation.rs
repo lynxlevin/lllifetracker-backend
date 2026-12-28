@@ -1,10 +1,10 @@
 use std::future::Future;
 
-use chrono::{DateTime, Duration, FixedOffset, Utc};
+use chrono::{DateTime, FixedOffset, Utc};
 pub use entities::action::ActionTrackType;
 use entities::{
     action::{ActiveModel, Column, Entity, Model, DEFAULT_ACTION_COLOR},
-    action_goal, action_track,
+    action_track,
     tag::{self, TagType},
     user,
 };
@@ -141,13 +141,6 @@ impl ActionServiceMutation for ActionService<'_> {
             return Ok(action);
         }
 
-        let action_goal = action_goal::Entity::find()
-            .filter(action_goal::Column::ActionId.eq(action.id))
-            .filter(action_goal::Column::UserId.eq(params.user.id))
-            .filter(action_goal::Column::ToDate.is_null())
-            .one(self.db)
-            .await?;
-
         let action = self
             .db
             .transaction_async(async |txn| {
@@ -155,17 +148,6 @@ impl ActionServiceMutation for ActionService<'_> {
                 action.track_type = Set(params.track_type);
                 action.updated_at = Set(Utc::now().into());
                 let action = action.update(txn).await?;
-
-                if let Some(active_action_goal) = action_goal {
-                    let user_today = params.user.timezone.convert_utc(Utc::now()).date_naive();
-                    if active_action_goal.from_date == user_today {
-                        active_action_goal.delete(txn).await?;
-                    } else {
-                        let mut active_action_goal = active_action_goal.into_active_model();
-                        active_action_goal.to_date = Set(Some(user_today - Duration::days(1)));
-                        active_action_goal.update(txn).await?;
-                    }
-                }
 
                 Ok(action)
             })
