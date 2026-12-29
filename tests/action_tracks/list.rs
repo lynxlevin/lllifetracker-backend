@@ -1,7 +1,7 @@
 use actix_web::{http, test, HttpMessage};
 use chrono::{SubsecRound, TimeDelta, Utc};
 use entities::action_track;
-use sea_orm::{ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter};
+use sea_orm::{ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder};
 use use_cases::my_way::action_tracks::types::ActionTrackVisible;
 
 use crate::{action_tracks::helpers::IntoActionTrackResponse, utils::Connections};
@@ -97,6 +97,7 @@ async fn happy_path_started_at_lgte() -> Result<(), DbErr> {
     action_track::Entity::insert_many(action_tracks).exec(&db.db).await?;
     let action_tracks = action_track::Entity::find()
         .filter(action_track::Column::ActionId.eq(action.id))
+        .order_by_desc(action_track::Column::StartedAt)
         .all(&db.db)
         .await?;
     let expected = &action_tracks[3..7];
