@@ -50,6 +50,7 @@ pub fn setup_session_middleware_builder(
 pub fn get_routes() -> Scope {
     scope("/api")
         .service(health_check)
+        .service(supported_frontend_version)
         .configure(auth_routes)
         .configure(ambition_routes)
         .configure(direction_routes)
@@ -66,4 +67,9 @@ pub fn get_routes() -> Scope {
 #[actix_web::get("/health-check")]
 pub async fn health_check() -> actix_web::HttpResponse {
     actix_web::HttpResponse::Ok().json("Application is safe and healthy.")
+}
+
+#[actix_web::get("/supported_frontend_version")]
+pub async fn supported_frontend_version() -> actix_web::HttpResponse {
+    actix_web::HttpResponse::Ok().json("20261229_1155")
 }
