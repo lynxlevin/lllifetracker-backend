@@ -72,20 +72,26 @@ impl ActionTrackServiceQuery for ActionTrackService<'_> {
         user_id: Uuid,
         params: ActionTrackListParams,
     ) -> Result<Vec<Model>, ActionTrackServiceError> {
-        let mut query = Entity::find()
+        let ActionTrackListParams { active_only, started_at_gte, started_at_lte } = params;
+        let action_tracks = Entity::find()
             .join(LeftJoin, Relation::Action.def())
-            .filter(Column::UserId.eq(user_id))
-            .filter(action::Column::Archived.eq(false));
-        if params.active_only.is_some_and(|active_only| active_only) {
-            query = query.filter(Column::EndedAt.is_null());
-        }
-        if let Some(started_at_gte) = params.started_at_gte {
-            query = query.filter(Column::StartedAt.gte(started_at_gte));
-        }
-        if let Some(started_at_lte) = params.started_at_lte {
-            query = query.filter(Column::StartedAt.lte(started_at_lte));
-        }
-        let action_tracks = query.order_by_desc(Column::StartedAt).all(self.db).await?;
+            .filter(
+                Condition::all()
+                    .add(Column::UserId.eq(user_id))
+                    .add(action::Column::Archived.eq(false))
+                    .add_option(
+                        active_only.and_then(|active_only| active_only.then_some(Column::EndedAt.is_null())),
+                    )
+                    .add_option(
+                        started_at_gte.and_then(|started_at_gte| Some(Column::StartedAt.gte(started_at_gte))),
+                    )
+                    .add_option(
+                        started_at_lte.and_then(|started_at_lte| Some(Column::StartedAt.lte(started_at_lte))),
+                    ),
+            )
+            .order_by_desc(Column::StartedAt)
+            .all(self.db)
+            .await?;
 
         Ok(action_tracks)
     }
@@ -96,26 +102,29 @@ impl ActionTrackServiceQuery for ActionTrackService<'_> {
         user_timezone: TimezoneEnum,
         params: ActionTrackAggregateParams,
     ) -> Result<ActionTrackAggregateResponse, ActionTrackServiceError> {
-        let mut query = Entity::find()
-            .filter(Column::UserId.eq(user_id))
+        let ActionTrackAggregateParams { started_at_gte, started_at_lte, dates } = params;
+        let action_tracks = Entity::find()
             .join(LeftJoin, Relation::Action.def())
-            .filter(action::Column::Archived.eq(false))
-            .filter(Column::EndedAt.is_not_null());
-        if let Some(started_at_gte) = params.started_at_gte {
-            query = query.filter(Column::StartedAt.gte(started_at_gte));
-        }
-        if let Some(started_at_lte) = params.started_at_lte {
-            query = query.filter(Column::StartedAt.lte(started_at_lte));
-        }
-        if let Some(dates) = params.dates {
-            let mut cond = Condition::any();
-            for date in dates {
-                let (start, end) = get_date_start_end_in_utc(date, &user_timezone);
-                cond = cond.add(Column::StartedAt.between(start, end))
-            }
-            query = query.filter(cond);
-        }
-        let action_tracks = query
+            .filter(
+                Condition::all()
+                    .add(Column::UserId.eq(user_id))
+                    .add(action::Column::Archived.eq(false))
+                    .add(Column::EndedAt.is_not_null())
+                    .add_option(
+                        started_at_gte.and_then(|started_at_gte| Some(Column::StartedAt.gte(started_at_gte))),
+                    )
+                    .add_option(
+                        started_at_lte.and_then(|started_at_lte| Some(Column::StartedAt.lte(started_at_lte))),
+                    )
+                    .add_option(dates.and_then(|dates| {
+                        let mut cond = Condition::any();
+                        for date in dates {
+                            let (start, end) = get_date_start_end_in_utc(date, &user_timezone);
+                            cond = cond.add(Column::StartedAt.between(start, end))
+                        }
+                        Some(cond)
+                    })),
+            )
             .order_by_asc(Column::ActionId)
             .order_by_desc(Column::StartedAt)
             .all(self.db)

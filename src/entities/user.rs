@@ -2,7 +2,7 @@
 
 use std::{fmt::Display, str::FromStr};
 
-use chrono::{DateTime, FixedOffset, Utc};
+use chrono::{format::StrftimeItems, DateTime, FixedOffset, NaiveDate, Utc};
 use sea_orm::{entity::prelude::*, sea_query::ValueTypeErr, ActiveValue::Set};
 use serde::{Deserialize, Serialize};
 
@@ -74,6 +74,26 @@ impl Display for TimezoneEnum {
 }
 
 impl TimezoneEnum {
+    fn offset_str(&self) -> &str {
+        match self {
+            TimezoneEnum::AsiaTokyo => "+09:00",
+            TimezoneEnum::Utc => "Z",
+        }
+    }
+    pub fn get_start_of_day(&self, date: NaiveDate) -> Result<DateTime<FixedOffset>, chrono::ParseError> {
+        DateTime::parse_from_rfc3339(&format!(
+            "{}T00:00:00{}",
+            date.format_with_items(StrftimeItems::new("%Y-%m-%d")),
+            self.offset_str()
+        ))
+    }
+    pub fn get_end_of_day(&self, date: NaiveDate) -> Result<DateTime<FixedOffset>, chrono::ParseError> {
+        DateTime::parse_from_rfc3339(&format!(
+            "{}T23:59:59{}",
+            date.format_with_items(StrftimeItems::new("%Y-%m-%d")),
+            self.offset_str()
+        ))
+    }
     pub fn convert_utc(&self, datetime: DateTime<Utc>) -> DateTime<FixedOffset> {
         match self {
             TimezoneEnum::AsiaTokyo => datetime.with_timezone(&FixedOffset::east_opt(9 * 3600).unwrap()),
