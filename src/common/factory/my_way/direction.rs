@@ -1,6 +1,5 @@
-use chrono::Utc;
 use entities::{
-    direction::{ActiveModel, Entity, Model},
+    direction::{ActiveModel, DisplayType, Entity, Model},
     tag::{self, TagType},
     user,
 };
@@ -11,17 +10,14 @@ use uuid::Uuid;
 use crate::db::Db;
 
 pub fn direction(user_id: Uuid) -> ActiveModel {
-    let now = Utc::now();
     ActiveModel {
         id: Set(Uuid::now_v7()),
         user_id: Set(user_id),
         name: Set("direction".to_string()),
         description: Set(None),
-        archived: Set(false),
         ordering: NotSet,
         category_id: NotSet,
-        created_at: Set(now.into()),
-        updated_at: Set(now.into()),
+        ..Default::default()
     }
 }
 
@@ -31,6 +27,7 @@ pub trait DirectionFactory {
     fn archived(self, archived: bool) -> ActiveModel;
     fn ordering(self, ordering: Option<i32>) -> ActiveModel;
     fn category_id(self, category_id: Option<Uuid>) -> ActiveModel;
+    fn display_type(self, display_type: DisplayType) -> ActiveModel;
     fn insert_with_tag(self, db: &Db) -> impl Future<Output = Result<(Model, tag::Model), DbErr>> + Send;
 }
 
@@ -57,6 +54,11 @@ impl DirectionFactory for ActiveModel {
 
     fn category_id(mut self, category_id: Option<Uuid>) -> ActiveModel {
         self.category_id = Set(category_id);
+        self
+    }
+
+    fn display_type(mut self, display_type: DisplayType) -> ActiveModel {
+        self.display_type = Set(display_type);
         self
     }
 

@@ -35,6 +35,7 @@ pub async fn unarchive_direction<'a>(
             description: direction.description,
             category_id: direction.category_id,
             archived: direction.archived,
+            display_type: direction.display_type,
             created_at: direction.created_at,
             updated_at: direction.updated_at,
         })

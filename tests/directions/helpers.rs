@@ -18,6 +18,7 @@ impl IntoDirectionResponse for &direction::Model {
             description: self.description.clone(),
             category_id: self.category_id,
             archived: self.archived,
+            display_type: self.display_type,
             created_at: self.created_at,
             updated_at: self.updated_at,
         }

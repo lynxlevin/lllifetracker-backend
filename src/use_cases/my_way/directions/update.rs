@@ -1,10 +1,10 @@
+use db_adapters::user_adapter::Model as UserModel;
 use db_adapters::{
     direction_adapter::{
         DirectionAdapter, DirectionFilter, DirectionMutation, DirectionQuery, UpdateDirectionParams,
     },
     direction_category_adapter::{DirectionCategoryAdapter, DirectionCategoryFilter, DirectionCategoryQuery},
 };
-use db_adapters::user_adapter::Model as UserModel;
 use uuid::Uuid;
 
 use crate::{
@@ -65,6 +65,7 @@ pub async fn update_direction<'a>(
             description: direction.description,
             category_id: direction.category_id,
             archived: direction.archived,
+            display_type: direction.display_type,
             created_at: direction.created_at,
             updated_at: direction.updated_at,
         })

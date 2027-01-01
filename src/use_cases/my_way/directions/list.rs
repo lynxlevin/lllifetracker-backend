@@ -1,8 +1,8 @@
+use db_adapters::user_adapter::Model as UserModel;
 use db_adapters::{
     direction_adapter::{DirectionAdapter, DirectionFilter, DirectionJoin, DirectionOrder, DirectionQuery},
     Order::Asc,
 };
-use db_adapters::user_adapter::Model as UserModel;
 
 use crate::{my_way::directions::types::DirectionVisible, UseCaseError};
 
@@ -33,6 +33,7 @@ pub async fn list_directions<'a>(
                 description: direction.description,
                 category_id: direction.category_id,
                 archived: direction.archived,
+                display_type: direction.display_type,
                 created_at: direction.created_at,
                 updated_at: direction.updated_at,
             })
