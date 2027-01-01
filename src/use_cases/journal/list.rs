@@ -7,6 +7,7 @@ use domain_services::{
 use db_adapters::user_adapter::Model as UserModel;
 use serde::Deserialize;
 use thiserror::Error;
+use tracing::Value;
 
 use crate::journal::types::JournalVisible;
 
@@ -23,10 +24,23 @@ pub struct JournalListQuery {
     pub date_gte: Option<NaiveDate>,
     pub date_lte: Option<NaiveDate>,
 }
+impl JournalListQuery {
+    fn to_string(&self) -> String {
+        let Self { date_gte, date_lte } = self;
+        let date_gte = date_gte
+            .and_then(|dt| Some(dt.to_string()))
+            .unwrap_or("None".to_string());
+        let date_lte = date_lte
+            .and_then(|dt| Some(dt.to_string()))
+            .unwrap_or("None".to_string());
+        format!("date_gte={date_gte}, date_lte={date_lte}",)
+    }
+}
 
 #[tracing::instrument(
     fields(
         user.id = user.id.to_string(),
+        query = query.to_string(),
     ),
     skip_all
 )]
