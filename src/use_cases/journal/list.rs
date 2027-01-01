@@ -7,7 +7,6 @@ use domain_services::{
 use db_adapters::user_adapter::Model as UserModel;
 use serde::Deserialize;
 use thiserror::Error;
-use tracing::Value;
 
 use crate::journal::types::JournalVisible;
 
