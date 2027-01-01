@@ -71,5 +71,5 @@ pub async fn health_check() -> actix_web::HttpResponse {
 
 #[actix_web::get("/supported_frontend_version")]
 pub async fn supported_frontend_version() -> actix_web::HttpResponse {
-    actix_web::HttpResponse::Ok().json("20261229_1155")
+    actix_web::HttpResponse::Ok().json("20270101_2021")
 }

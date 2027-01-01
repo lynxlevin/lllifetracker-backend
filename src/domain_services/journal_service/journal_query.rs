@@ -3,7 +3,7 @@ use std::{
     future::Future,
 };
 
-use chrono::{DateTime, FixedOffset, NaiveDate};
+use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
 pub use entities::JournalKind;
 use entities::{
     action, ambition, diaries_tags, diary, direction, reading_note, reading_notes_tags,
@@ -66,6 +66,11 @@ pub struct JournalVisible {
     pub sort_key: NaiveDate,
 }
 
+pub struct ListJournalsQuery {
+    pub user_id: Uuid,
+    pub user_time_dt_gte: Option<DateTime<FixedOffset>>,
+    pub user_time_dt_lte: Option<DateTime<FixedOffset>>,
+}
 pub struct SearchJournalsQuery {
     pub user_id: Uuid,
     pub tag_ids: Option<Vec<Uuid>>,
@@ -73,7 +78,10 @@ pub struct SearchJournalsQuery {
 }
 
 pub trait JournalServiceQuery {
-    fn list(&self, user_id: Uuid) -> impl Future<Output = Result<Vec<JournalVisible>, JournalServiceError>>;
+    fn list(
+        &self,
+        query: ListJournalsQuery,
+    ) -> impl Future<Output = Result<Vec<JournalVisible>, JournalServiceError>>;
     fn search(
         &self,
         query: SearchJournalsQuery,
@@ -81,10 +89,42 @@ pub trait JournalServiceQuery {
 }
 
 impl JournalServiceQuery for JournalService<'_> {
-    async fn list(&self, user_id: Uuid) -> Result<Vec<JournalVisible>, JournalServiceError> {
-        let diaries = get_diaries(diary::Column::UserId.eq(user_id), self.db).await?;
-        let reading_notes = get_reading_notes(reading_note::Column::UserId.eq(user_id), self.db).await?;
-        let thinking_notes = get_thinking_notes(thinking_note::Column::UserId.eq(user_id), self.db).await?;
+    async fn list(&self, query: ListJournalsQuery) -> Result<Vec<JournalVisible>, JournalServiceError> {
+        let ListJournalsQuery { user_id, user_time_dt_gte, user_time_dt_lte } = query;
+        let diaries = get_diaries(
+            Condition::all()
+                .add(diary::Column::UserId.eq(user_id))
+                .add_option(user_time_dt_gte.and_then(|dt| Some(diary::Column::Date.gte(dt))))
+                .add_option(user_time_dt_lte.and_then(|dt| Some(diary::Column::Date.lte(dt)))),
+            self.db,
+        )
+        .await?;
+        let reading_notes = get_reading_notes(
+            Condition::all()
+                .add(reading_note::Column::UserId.eq(user_id))
+                .add_option(user_time_dt_gte.and_then(|dt| Some(reading_note::Column::Date.gte(dt))))
+                .add_option(user_time_dt_lte.and_then(|dt| Some(reading_note::Column::Date.lte(dt)))),
+            self.db,
+        )
+        .await?;
+        let query_includes_today = user_time_dt_lte.as_ref().is_some_and(|dt| dt >= &Utc::now());
+        let thinking_notes = get_thinking_notes(
+            Condition::all().add(thinking_note::Column::UserId.eq(user_id)).add(
+                Condition::any()
+                    .add(
+                        Condition::all()
+                            .add_option(
+                                user_time_dt_gte.and_then(|dt| Some(thinking_note::Column::ResolvedAt.gte(dt))),
+                            )
+                            .add_option(
+                                user_time_dt_lte.and_then(|dt| Some(thinking_note::Column::ResolvedAt.lte(dt))),
+                            ),
+                    )
+                    .add_option(query_includes_today.then_some(thinking_note::Column::ResolvedAt.is_null())),
+            ),
+            self.db,
+        )
+        .await?;
 
         let tags_with_order = get_tags(user_id, self.db).await?;
         let diaries = diaries

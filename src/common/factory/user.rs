@@ -47,6 +47,7 @@ pub trait UserFactory {
     fn is_active(self, is_active: bool) -> ActiveModel;
     fn password(self, hashed_password: &str) -> ActiveModel;
     fn first_track_at(self, first_track_at: Option<DateTime<FixedOffset>>) -> ActiveModel;
+    fn timezone(self, timezone: TimezoneEnum) -> ActiveModel;
 }
 
 impl UserFactory for ActiveModel {
@@ -62,6 +63,11 @@ impl UserFactory for ActiveModel {
 
     fn first_track_at(mut self, first_track_at: Option<DateTime<FixedOffset>>) -> ActiveModel {
         self.first_track_at = Set(first_track_at);
+        self
+    }
+
+    fn timezone(mut self, timezone: TimezoneEnum) -> ActiveModel {
+        self.timezone = Set(timezone);
         self
     }
 }

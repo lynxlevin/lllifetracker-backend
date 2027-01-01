@@ -12,6 +12,6 @@ Content-Type: application/json
 
 ###
 # @name list
-GET {{endpoint}}/api/journals
+GET {{endpoint}}/api/journals?date_gte=2026-01-01&date_lte=2026-12-31
 
 
