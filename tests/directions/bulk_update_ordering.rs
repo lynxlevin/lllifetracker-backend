@@ -1,6 +1,6 @@
 use actix_web::{http, test, HttpMessage};
 use sea_orm::{ActiveModelTrait, DbErr, EntityTrait};
-use use_cases::my_way::directions::types::DirectionBulkUpdateOrderingRequest;
+use use_cases::my_way::directions::bulk_update_ordering::DirectionBulkUpdateOrderingRequest;
 
 use crate::utils::Connections;
 

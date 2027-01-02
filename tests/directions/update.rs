@@ -1,6 +1,6 @@
 use actix_web::{http, test, HttpMessage};
 use sea_orm::{ActiveModelTrait, DbErr, EntityTrait};
-use use_cases::my_way::directions::types::{DirectionUpdateRequest, DirectionVisible};
+use use_cases::my_way::directions::{types::DirectionVisible, update::DirectionUpdateRequest};
 use uuid::Uuid;
 
 use crate::{directions::helpers::IntoDirectionResponse, utils::Connections};

@@ -26,12 +26,14 @@ pub struct JournalListQuery {
 impl JournalListQuery {
     fn to_string(&self) -> String {
         let Self { date_gte, date_lte } = self;
-        let date_gte = date_gte
-            .and_then(|dt| Some(dt.to_string()))
-            .unwrap_or("None".to_string());
-        let date_lte = date_lte
-            .and_then(|dt| Some(dt.to_string()))
-            .unwrap_or("None".to_string());
+        let date_gte = match date_gte {
+            Some(dt) => dt.to_string(),
+            None => "None".to_string(),
+        };
+        let date_lte = match date_lte {
+            Some(dt) => dt.to_string(),
+            None => "None".to_string(),
+        };
         format!("date_gte={date_gte}, date_lte={date_lte}",)
     }
 }

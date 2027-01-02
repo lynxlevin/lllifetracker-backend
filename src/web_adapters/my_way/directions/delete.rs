@@ -4,9 +4,8 @@ use actix_web::{
     HttpResponse,
 };
 use common::db::Db;
-use db_adapters::direction_adapter::DirectionAdapter;
 use entities::user as user_entity;
-use use_cases::my_way::directions::delete::delete_direction;
+use use_cases::my_way::directions::delete::{delete_direction, DeleteDirectionError};
 
 use crate::utils::{response_401, response_500};
 
@@ -22,12 +21,12 @@ pub async fn delete_direction_endpoint(
     path_param: Path<PathParam>,
 ) -> HttpResponse {
     match user {
-        Some(user) => {
-            match delete_direction(user.into_inner(), path_param.direction_id, DirectionAdapter::init(&db)).await {
-                Ok(_) => HttpResponse::NoContent().finish(),
-                Err(e) => response_500(e),
-            }
-        }
+        Some(user) => match delete_direction(user.into_inner(), path_param.direction_id, &db).await {
+            Ok(_) => HttpResponse::NoContent().finish(),
+            Err(e) => match e {
+                DeleteDirectionError::InternalServerError(_) => response_500(e),
+            },
+        },
         None => response_401(),
     }
 }

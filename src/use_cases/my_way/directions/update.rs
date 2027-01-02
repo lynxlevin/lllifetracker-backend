@@ -1,24 +1,56 @@
 use db_adapters::user_adapter::Model as UserModel;
-use db_adapters::{
-    direction_adapter::{
-        DirectionAdapter, DirectionFilter, DirectionMutation, DirectionQuery, UpdateDirectionParams,
-    },
-    direction_category_adapter::{DirectionCategoryAdapter, DirectionCategoryFilter, DirectionCategoryQuery},
+use domain_services::direction_service::{
+    DirectionService, DirectionServiceError, DirectionServiceMutation, DirectionUpdateParams,
 };
+use domain_services::Db;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
 use uuid::Uuid;
 
-use crate::{
-    my_way::directions::types::{DirectionUpdateRequest, DirectionVisible},
-    UseCaseError,
-};
+use crate::my_way::directions::types::DirectionVisible;
+
+#[derive(Debug, Error)]
+pub enum UpdateDirectionError {
+    #[error("{0}")]
+    NotFoundError(String),
+    #[error("{0}")]
+    InternalServerError(String),
+}
+impl From<DirectionServiceError> for UpdateDirectionError {
+    fn from(e: DirectionServiceError) -> Self {
+        match e {
+            DirectionServiceError::DirectionNotFound() => Self::NotFoundError(e.to_string()),
+            _ => Self::InternalServerError(e.to_string()),
+        }
+    }
+}
+
+#[derive(Deserialize, Debug, Serialize)]
+pub struct DirectionUpdateRequest {
+    pub name: String,
+    pub description: Option<String>,
+    pub category_id: Option<Uuid>,
+}
+impl DirectionUpdateRequest {
+    fn to_string(&self) -> String {
+        let Self { name, description, category_id } = self;
+        let description = match description {
+            Some(description) => description,
+            None => "None",
+        };
+        let category_id = match category_id {
+            Some(category_id) => &category_id.to_string(),
+            None => "None",
+        };
+        format!("name={name}, description={description}, category_id={category_id}",)
+    }
+}
 
 #[tracing::instrument(
     fields(
         user.id = user.id.to_string(),
         direction_id = direction_id.to_string(),
-        params.name.len = params.name.len(),
-        params.description.is_some = params.description.is_some(),
-        params.category_id.is_some = params.category_id.is_some(),
+        params = params.to_string(),
     ),
     skip_all
 )]
@@ -26,48 +58,22 @@ pub async fn update_direction<'a>(
     user: UserModel,
     params: DirectionUpdateRequest,
     direction_id: Uuid,
-    direction_adapter: DirectionAdapter<'a>,
-    category_adapter: DirectionCategoryAdapter<'a>,
-) -> Result<DirectionVisible, UseCaseError> {
-    let category_id = match params.category_id {
-        Some(category_id) => category_adapter
-            .filter_eq_user(&user)
-            .get_by_id(category_id)
-            .await
-            .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?
-            .and(Some(category_id)),
-        None => None,
-    };
+    db: &Db,
+) -> Result<DirectionVisible, UpdateDirectionError> {
+    let DirectionUpdateRequest { name, description, category_id } = params;
+    let direction_service = DirectionService::init(db);
+    let direction = direction_service
+        .update(DirectionUpdateParams { name, description, category_id, user_id: user.id, direction_id })
+        .await?;
 
-    let direction = direction_adapter
-        .clone()
-        .filter_eq_user(&user)
-        .get_by_id(direction_id)
-        .await
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?
-        .ok_or(UseCaseError::NotFound(
-            "Direction with this id was not found".to_string(),
-        ))?;
-
-    direction_adapter
-        .update(
-            direction,
-            UpdateDirectionParams {
-                name: params.name.clone(),
-                description: params.description.clone(),
-                category_id,
-            },
-        )
-        .await
-        .map(|direction| DirectionVisible {
-            id: direction.id,
-            name: direction.name,
-            description: direction.description,
-            category_id: direction.category_id,
-            archived: direction.archived,
-            display_type: direction.display_type,
-            created_at: direction.created_at,
-            updated_at: direction.updated_at,
-        })
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
+    Ok(DirectionVisible {
+        id: direction.id,
+        name: direction.name,
+        description: direction.description,
+        category_id: direction.category_id,
+        archived: direction.archived,
+        display_type: direction.display_type,
+        created_at: direction.created_at,
+        updated_at: direction.updated_at,
+    })
 }
