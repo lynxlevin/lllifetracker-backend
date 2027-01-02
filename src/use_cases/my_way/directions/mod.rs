@@ -7,3 +7,4 @@ pub mod delete;
 pub mod list;
 pub mod unarchive;
 pub mod update;
+pub mod update_display_type;

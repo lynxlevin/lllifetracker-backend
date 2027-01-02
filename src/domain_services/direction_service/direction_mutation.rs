@@ -2,7 +2,7 @@ use std::future::Future;
 
 use chrono::Utc;
 use entities::{
-    direction::{ActiveModel, Column, Entity, Model},
+    direction::{ActiveModel, Column, DisplayType, Entity, Model},
     direction_category,
     tag::{self, TagType},
 };
@@ -31,6 +31,12 @@ pub struct DirectionUpdateParams {
     pub direction_id: Uuid,
 }
 #[derive(Serialize, Debug, Clone)]
+pub struct DirectionUpdateDisplayTypeParams {
+    pub display_type: DisplayType,
+    pub user_id: Uuid,
+    pub direction_id: Uuid,
+}
+#[derive(Serialize, Debug, Clone)]
 pub struct DirectionBulkUpdateOrderingParams {
     pub user_id: Uuid,
     pub direction_ids_in_order: Vec<Uuid>,
@@ -53,6 +59,10 @@ pub struct DirectionDeleteParams {
 pub trait DirectionServiceMutation {
     fn create(&self, params: DirectionCreateParams) -> impl Future<Output = Result<Model, DirectionServiceError>>;
     fn update(&self, params: DirectionUpdateParams) -> impl Future<Output = Result<Model, DirectionServiceError>>;
+    fn update_display_type(
+        &self,
+        params: DirectionUpdateDisplayTypeParams,
+    ) -> impl Future<Output = Result<Model, DirectionServiceError>>;
     fn bulk_update_ordering(
         &self,
         params: DirectionBulkUpdateOrderingParams,
@@ -133,6 +143,27 @@ impl DirectionServiceMutation for DirectionService<'_> {
         direction.name = Set(name);
         direction.description = Set(description);
         direction.category_id = Set(category_id);
+        direction.updated_at = Set(Utc::now().into());
+        let direction = direction.update(self.db).await?;
+
+        Ok(direction)
+    }
+
+    async fn update_display_type(
+        &self,
+        params: DirectionUpdateDisplayTypeParams,
+    ) -> Result<Model, DirectionServiceError> {
+        let DirectionUpdateDisplayTypeParams { display_type, user_id, direction_id } = params;
+
+        let direction = Entity::find()
+            .filter(Column::UserId.eq(user_id))
+            .filter(Column::Id.eq(direction_id))
+            .one(self.db)
+            .await?
+            .ok_or(DirectionServiceError::DirectionNotFound())?;
+
+        let mut direction = direction.into_active_model();
+        direction.display_type = Set(display_type);
         direction.updated_at = Set(Utc::now().into());
         let direction = direction.update(self.db).await?;
 

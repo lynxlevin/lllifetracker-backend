@@ -22,6 +22,7 @@ pub struct Model {
     pub category_id: Option<Uuid>,
     #[sea_orm(default_value = "Full")]
     pub display_type: DisplayType,
+
     #[sea_orm(belongs_to, from = "category_id", to = "id", on_update = "NoAction", on_delete = "SetNull")]
     pub direction_category: HasOne<super::direction_category::Entity>,
     #[sea_orm(has_one)]
