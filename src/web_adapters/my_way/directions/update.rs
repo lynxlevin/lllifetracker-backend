@@ -3,15 +3,12 @@ use actix_web::{
     web::{Data, Json, Path, ReqData},
     HttpResponse,
 };
-use common::db::Db;
-use db_adapters::{direction_adapter::DirectionAdapter, direction_category_adapter::DirectionCategoryAdapter};
-use entities::user as user_entity;
-use use_cases::{
-    my_way::directions::{types::DirectionUpdateRequest, update::update_direction},
-    UseCaseError,
+use common::{
+    db::Db,
+    errors::error_responses::{response_401, response_404, response_500},
 };
-
-use crate::utils::{response_401, response_404, response_500};
+use entities::user as user_entity;
+use use_cases::my_way::directions::update::{update_direction, DirectionUpdateRequest, UpdateDirectionError};
 
 #[derive(serde::Deserialize, Debug, serde::Serialize)]
 struct PathParam {
@@ -27,19 +24,11 @@ pub async fn update_direction_endpoint(
 ) -> HttpResponse {
     match user {
         Some(user) => {
-            match update_direction(
-                user.into_inner(),
-                req.into_inner(),
-                path_param.direction_id,
-                DirectionAdapter::init(&db),
-                DirectionCategoryAdapter::init(&db),
-            )
-            .await
-            {
+            match update_direction(user.into_inner(), req.into_inner(), path_param.direction_id, &db).await {
                 Ok(res) => HttpResponse::Ok().json(res),
                 Err(e) => match &e {
-                    UseCaseError::NotFound(message) => response_404(message),
-                    _ => response_500(e),
+                    UpdateDirectionError::NotFoundError(message) => response_404(message),
+                    UpdateDirectionError::InternalServerError(_) => response_500(e),
                 },
             }
         }

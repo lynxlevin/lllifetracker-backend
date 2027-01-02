@@ -3,14 +3,14 @@ use actix_web::{
     web::{Data, Json, ReqData},
     HttpResponse,
 };
-use common::db::Db;
-use db_adapters::direction_adapter::DirectionAdapter;
-use entities::user as user_entity;
-use use_cases::my_way::directions::{
-    bulk_update_ordering::bulk_update_direction_ordering, types::DirectionBulkUpdateOrderingRequest,
+use common::{
+    db::Db,
+    errors::error_responses::{response_401, response_500},
 };
-
-use crate::utils::{response_401, response_500};
+use entities::user as user_entity;
+use use_cases::my_way::directions::bulk_update_ordering::{
+    bulk_update_direction_ordering, BulkUpdateDirectionOrderingError, DirectionBulkUpdateOrderingRequest,
+};
 
 /// Fuzzy Ordering Design Decision
 /// Ordering doesn’t need to be correctly serialized in the backend
@@ -32,14 +32,12 @@ pub async fn bulk_update_direction_ordering_endpoint(
     req: Json<DirectionBulkUpdateOrderingRequest>,
 ) -> HttpResponse {
     match user {
-        Some(user) => {
-            match bulk_update_direction_ordering(user.into_inner(), req.into_inner(), DirectionAdapter::init(&db))
-                .await
-            {
-                Ok(_) => HttpResponse::Ok().finish(),
-                Err(e) => response_500(e),
-            }
-        }
+        Some(user) => match bulk_update_direction_ordering(user.into_inner(), req.into_inner(), &db).await {
+            Ok(_) => HttpResponse::Ok().finish(),
+            Err(e) => match e {
+                BulkUpdateDirectionOrderingError::InternalServerError(_) => response_500(e),
+            },
+        },
         None => response_401(),
     }
 }

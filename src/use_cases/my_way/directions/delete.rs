@@ -1,8 +1,23 @@
-use db_adapters::direction_adapter::{DirectionAdapter, DirectionFilter, DirectionMutation, DirectionQuery};
 use db_adapters::user_adapter::Model as UserModel;
+use domain_services::direction_service::{
+    DirectionDeleteParams, DirectionService, DirectionServiceError, DirectionServiceMutation,
+};
+use domain_services::Db;
+use thiserror::Error;
 use uuid::Uuid;
 
-use crate::UseCaseError;
+#[derive(Debug, Error)]
+pub enum DeleteDirectionError {
+    #[error("{0}")]
+    InternalServerError(String),
+}
+impl From<DirectionServiceError> for DeleteDirectionError {
+    fn from(e: DirectionServiceError) -> Self {
+        match e {
+            _ => Self::InternalServerError(e.to_string()),
+        }
+    }
+}
 
 #[tracing::instrument(
     fields(
@@ -14,21 +29,17 @@ use crate::UseCaseError;
 pub async fn delete_direction<'a>(
     user: UserModel,
     direction_id: Uuid,
-    direction_adapter: DirectionAdapter<'a>,
-) -> Result<(), UseCaseError> {
-    let direction = match direction_adapter
-        .clone()
-        .filter_eq_user(&user)
-        .get_by_id(direction_id)
+    db: &Db,
+) -> Result<(), DeleteDirectionError> {
+    let direction_service = DirectionService::init(db);
+    match direction_service
+        .delete(DirectionDeleteParams { user_id: user.id, direction_id })
         .await
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?
     {
-        Some(direction) => direction,
-        None => return Ok(()),
-    };
-    direction_adapter
-        .delete(direction)
-        .await
-        .map(|_| ())
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
+        Ok(_) => Ok(()),
+        Err(e) => match e {
+            DirectionServiceError::DirectionNotFound() => Ok(()),
+            _ => Err(e.into()),
+        },
+    }
 }

@@ -6,3 +6,4 @@ mod helpers;
 mod list;
 mod unarchive;
 mod update;
+mod update_display_type;

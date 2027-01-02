@@ -1,7 +1,10 @@
-use db_adapters::direction_adapter::{DirectionAdapter, DirectionFilter, DirectionMutation, DirectionQuery};
 use db_adapters::user_adapter::Model as UserModel;
-
-use crate::{my_way::directions::types::DirectionBulkUpdateOrderingRequest, UseCaseError};
+use domain_services::direction_service::{
+    DirectionBulkUpdateOrderingParams, DirectionService, DirectionServiceError, DirectionServiceMutation,
+};
+use domain_services::Db;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 /// Fuzzy Ordering Design Decision
 /// Ordering doesn’t need to be correctly serialized in the backend
@@ -16,28 +19,51 @@ use crate::{my_way::directions::types::DirectionBulkUpdateOrderingRequest, UseCa
 /// No need for handling ordering when creating, updating, archiving, un-archiving and deleting an direction.
 /// Ordering numbers need only be updated on this endpoint.
 
+#[derive(Debug, Error)]
+pub enum BulkUpdateDirectionOrderingError {
+    #[error("{0}")]
+    InternalServerError(String),
+}
+impl From<DirectionServiceError> for BulkUpdateDirectionOrderingError {
+    fn from(e: DirectionServiceError) -> Self {
+        match e {
+            _ => Self::InternalServerError(e.to_string()),
+        }
+    }
+}
+
+#[derive(Deserialize, Debug, Serialize)]
+pub struct DirectionBulkUpdateOrderingRequest {
+    pub ordering: Vec<uuid::Uuid>,
+}
+impl DirectionBulkUpdateOrderingRequest {
+    fn to_string(&self) -> String {
+        let Self { ordering } = self;
+        let ordering_length = ordering.len();
+        format!("ordering.len={ordering_length}")
+    }
+}
+
 #[tracing::instrument(
     fields(
         user.id = user.id.to_string(),
+        params = params.to_string(),
     ),
     skip_all
 )]
 pub async fn bulk_update_direction_ordering<'a>(
     user: UserModel,
     params: DirectionBulkUpdateOrderingRequest,
-    direction_adapter: DirectionAdapter<'a>,
-) -> Result<(), UseCaseError> {
-    let directions = direction_adapter
-        .clone()
-        .filter_eq_user(&user)
-        .filter_in_ids(params.ordering.clone())
-        .get_all()
-        .await
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))?;
+    db: &Db,
+) -> Result<(), BulkUpdateDirectionOrderingError> {
+    let DirectionBulkUpdateOrderingRequest { ordering } = params;
+    let direction_service = DirectionService::init(db);
+    direction_service
+        .bulk_update_ordering(DirectionBulkUpdateOrderingParams {
+            user_id: user.id,
+            direction_ids_in_order: ordering,
+        })
+        .await?;
 
-    direction_adapter
-        .bulk_update_ordering(directions, params.ordering.clone())
-        .await
-        .map(|_| ())
-        .map_err(|e| UseCaseError::InternalServerError(format!("{:?}", e)))
+    Ok(())
 }

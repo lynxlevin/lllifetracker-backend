@@ -3,12 +3,12 @@ use actix_web::{
     web::{Data, Json, ReqData},
     HttpResponse,
 };
-use common::db::Db;
-use db_adapters::{direction_adapter::DirectionAdapter, direction_category_adapter::DirectionCategoryAdapter};
+use common::{
+    db::Db,
+    errors::error_responses::{response_401, response_500},
+};
 use entities::user as user_entity;
-use use_cases::my_way::directions::{create::create_direction, types::DirectionCreateRequest};
-
-use crate::utils::{response_401, response_500};
+use use_cases::my_way::directions::create::{create_direction, CreateDirectionError, DirectionCreateRequest};
 
 #[post("")]
 pub async fn create_direction_endpoint(
@@ -17,19 +17,12 @@ pub async fn create_direction_endpoint(
     req: Json<DirectionCreateRequest>,
 ) -> HttpResponse {
     match user {
-        Some(user) => {
-            match create_direction(
-                user.into_inner(),
-                req.into_inner(),
-                DirectionAdapter::init(&db),
-                DirectionCategoryAdapter::init(&db),
-            )
-            .await
-            {
-                Ok(res) => HttpResponse::Created().json(res),
-                Err(e) => response_500(e),
-            }
-        }
+        Some(user) => match create_direction(user.into_inner(), req.into_inner(), &db).await {
+            Ok(res) => HttpResponse::Created().json(res),
+            Err(e) => match e {
+                CreateDirectionError::InternalServerError(_) => response_500(e),
+            },
+        },
         None => response_401(),
     }
 }
