@@ -5,8 +5,10 @@ use thiserror::Error;
 pub use entities::direction::DisplayType;
 
 mod direction_mutation;
+mod direction_query;
 
 pub use direction_mutation::*;
+pub use direction_query::*;
 
 #[derive(Debug, Error)]
 pub enum DirectionServiceError {
